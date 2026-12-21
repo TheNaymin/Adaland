@@ -21,7 +21,7 @@ Remove-Item -Recurse -Force (Split-Path $stage) -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $exe $stage
 Set-Content (Join-Path $stage 'portable') 'This file makes Adaland portable. Settings and records stay in the data folder.'
-Copy-Item README.md, README.en.md, LICENSE $stage
+Copy-Item README.md, README.tr.md, CHANGELOG.md, LICENSE $stage
 $zip = Join-Path $dist "Adaland-$version-portable.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $stage -DestinationPath $zip

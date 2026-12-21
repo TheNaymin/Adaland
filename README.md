@@ -1,101 +1,105 @@
-[English](README.en.md)
+[Türkçe](README.tr.md)
 
 <p align="center"><img src="assets/brand/github/adaland-banner.png" alt="Adaland"></p>
 
 # Adaland
 
-Adaland, Windows 11 için bir "dynamic island" uygulamasıdır. Ekranın kenarında küçük bir ada durur. Ada medyayı, sesi, panoyu ve hızlı başlatmayı tek yerde toplar.
+Adaland is a "dynamic island" app for Windows 11. A small island sits at the edge of the screen. It puts media, volume, the clipboard and quick launch in one place.
 
-Ana hedef düşük kaynak kullanımıdır. Release sürümde ölçülen değerler:
+The main goal is low resource use. Measured values in the release build:
 
-- Boşta özel bellek: yaklaşık 5 MB.
-- Boşta CPU: 30 saniyede 0 ms.
-- Hiçbir bileşen yoklama yapmaz. Sistem verisi olayla gelir.
+- Private memory when idle: about 5 MB.
+- CPU when idle: 0 ms in 30 seconds.
+- Nothing polls. System data arrives through events.
 
-## Ekran görüntüleri
+## Screenshots
 
-<p align="center"><img src="assets/brand/github/adaland-features.png" alt="Özellikler"></p>
+<p align="center"><img src="assets/brand/github/adaland-features.png" alt="Features"></p>
 
 <p align="center"><img src="assets/brand/github/adaland-demo.gif" alt="Demo" width="720"></p>
 
-## Özellikler
+## Features
 
-| Özellik | Açıklama |
+| Feature | Description |
 | --- | --- |
-| Ada biçimi | İnce çizgi, yüzen ada veya çentik |
-| Konum | Ekranın her kenarı, her monitör |
-| Medya | Başlık, kapak, oynat/duraklat, ilerleme çubuğu, oynatıcı değiştirme |
-| Ses ve parlaklık | Ses ve parlaklık değişince ada gösterir |
-| Pil ve kulaklık | Şarj, düşük pil ve kulaklık bağlantı mesajları |
-| Zamanlayıcı | Zamanlayıcı ve kronometre |
-| Hızlı başlatma | 3 yuva |
-| Pano geçmişi | Metin, bağlantı ve resim. Varsayılan olarak kapalı |
-| Bırakma rafı | Dosya, metin, bağlantı veya resmi adaya bırak. Sonra dışarı sürükle |
+| Island style | Thin line, floating or notch |
+| Position | Any screen edge, any monitor |
+| Media | Title, cover, play/pause, seek bar, switch player |
+| Volume and brightness | The island shows changes |
+| Battery and headphones | Charge, low battery and headphone connect messages |
+| Timer | Timer and stopwatch |
+| Quick launch | 3 slots |
+| Clipboard history | Text, links and pictures. Off by default |
+| Drop shelf | Drop files, text, links or pictures on the island. Drag them out later |
 
-## Kullanım
+## Use
 
-- Adayı açmak için fare ile üzerine gel.
-- Sekme değiştirmek için fare tekerini kullan.
-- Menü için tepsi simgesine sağ tıkla.
-- Alt+H adayı gizler veya gösterir. Ayarlardan değiştirilebilir.
+- Hover over the island to open it.
+- Use the mouse wheel to change tabs.
+- Right-click the tray icon for the menu.
+- Alt+H hides or shows the island. You can change this key in the settings.
 
-## Ayarlar
+## Settings
 
-Ayarlar sayfasını iki yoldan açabilirsin:
+You can open the settings page in two ways:
 
-- Tepsi menüsünde "Ayarlar".
+- "Settings" in the tray menu.
 - `adaland.exe --settings`
 
-Ayarlar düz bir dosyada durur: `%USERPROFILE%\.config\adaland\config.toml`. Dosyayı elle düzenleyebilirsin. Yanlış bir değer yalnızca kendi anahtarını varsayılana döndürür.
+Settings live in a plain file: `%USERPROFILE%\.config\adaland\config.toml`. You can edit it by hand. A wrong value resets only its own key to the default.
 
-## Gizlilik
+## Privacy
 
-- Pano ve raf kayıtları diskte şifrelidir. Şifreleme AES-256-GCM kullanır.
-- Anahtarı Windows hesabı DPAPI ile korur.
-- Parola yöneticilerinin işaretine uyulur.
-- Bazı programlar dışarıda bırakılabilir.
-- "Ada kapanınca: Unut" seçilirse kayıtlar uygulama kapanınca okunamaz olur.
-- Adaland ağa hiç bağlanmaz.
+- Clipboard and shelf records are encrypted on disk with AES-256-GCM.
+- The Windows account protects the key with DPAPI.
+- Adaland respects the marks that password managers set.
+- You can exclude chosen programs.
+- With "When Adaland ends: Forget", nobody can read the records after the app ends.
+- Adaland has no network access.
 
-## Kurulum
+## Install
 
-Releases sayfasında iki seçenek var:
+The Releases page has two options:
 
-- **Kurulum:** `Adaland-Setup-<sürüm>.exe`. Yönetici izni istemez, yalnız senin hesabına kurar.
-- **Taşınabilir:** `Adaland-<sürüm>-portable.zip`. Klasörü aç ve `adaland.exe`'yi çalıştır. Ayarlar ve kayıtlar aynı klasördeki `data` altında durur.
+- **Installer:** `Adaland-Setup-<version>.exe`. It needs no administrator rights and installs for your account only.
+- **Portable:** `Adaland-<version>-portable.zip`. Unpack the folder and start `adaland.exe`. Settings and records stay in `data` in the same folder.
 
-Kaynaktan derlemek için:
+To build from source:
 
 ```
 cargo build --release
 ```
 
-Çıktı: `target\release\adaland.exe`.
+Output: `target\release\adaland.exe`.
 
-Diğer komutlar:
+Other commands:
 
 ```
 cargo test
 cargo run -p adaland -- --settings
 ```
 
-## Teknik bilgi
+## Technical notes
 
-- Dil: Rust 2024.
-- Win32 için `windows` crate kullanılır.
-- Çizim: Direct2D ve DirectWrite, WARP aygıtı üzerinde. Pencere kompozisyonu: DirectComposition.
-- Donanım GPU aygıtı açılmaz. NVIDIA sürücüsü tek başına yaklaşık 50 MB özel bellek ekler.
-- `crates/adaland-core`: platformsuz mantık ve testler.
-- `crates/adaland`: Windows uygulaması.
+- Language: Rust 2024.
+- Win32 access uses the `windows` crate.
+- Drawing: Direct2D and DirectWrite on a WARP device. Window composition: DirectComposition.
+- Adaland opens no hardware GPU device. The NVIDIA driver alone adds about 50 MB of private memory.
+- `crates/adaland-core`: platform-free logic and tests.
+- `crates/adaland`: the Windows app.
 - Toolchain: `stable-x86_64-pc-windows-gnu`.
 
-## Durum
+## Changes
 
-- Sürüm: 1.0.0.
-- Yalnızca Windows 11.
+See [CHANGELOG.md](CHANGELOG.md).
 
-## Lisans
+## Status
 
-Adaland [GNU GPL 3.0](LICENSE) ile lisanslıdır. Kodu kullanabilir, değiştirebilir ve dağıtabilirsin. Dağıttığın her sürümün kaynak kodu da aynı lisansla açık olmalıdır.
+- Version: 1.0.0.
+- Windows 11 only.
 
-"Adaland" adı ve logosu lisansa dahil değildir. Değiştirilmiş bir sürümü başka bir adla ve başka bir logoyla dağıt.
+## License
+
+Adaland is licensed under the [GNU GPL 3.0](LICENSE). You may use, change and share the code. Every version you share must keep its source code open under the same license.
+
+The name "Adaland" and its logo are not part of the license. Share a changed version under a different name and a different logo.
