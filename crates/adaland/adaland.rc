@@ -1,0 +1,29 @@
+// Icon and file information of adaland.exe. build.rs compiles it with windres.
+#include <winver.h>
+
+1 ICON "../../assets/brand/icon/adaland.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @MAJOR@,@MINOR@,@PATCH@,0
+PRODUCTVERSION  @MAJOR@,@MINOR@,@PATCH@,0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "TheNaymin"
+            VALUE "FileDescription", "Adaland"
+            VALUE "FileVersion", "@VERSION@"
+            VALUE "InternalName", "adaland"
+            VALUE "OriginalFilename", "adaland.exe"
+            VALUE "ProductName", "Adaland"
+            VALUE "ProductVersion", "@VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

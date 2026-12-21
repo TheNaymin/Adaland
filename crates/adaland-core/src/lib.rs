@@ -1,0 +1,17 @@
+//! Platform-free logic of Adaland. No OS calls here, so a Linux shell can reuse it.
+
+pub mod anim;
+pub mod cards;
+pub mod clip;
+pub mod config;
+pub mod config_edit;
+pub mod device;
+pub mod form;
+pub mod layout;
+pub mod media;
+pub mod player;
+pub mod power;
+pub mod spring;
+pub mod state;
+pub mod store;
+pub mod timer;

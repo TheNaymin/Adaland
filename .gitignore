@@ -1,0 +1,21 @@
+/target
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Reverse-engineering material: third-party binaries, decompiled code, RE projects
+/re-work/
+*.gpr
+*.rep/
+*.lock.ghidra
+/crates/adaland/target-adaland.rc
+/dist
+
+# Local only: owner notes and development tools (kept outside the public repo)
+/CLAUDE.md
+/.claude/
+/crates/adaland/examples/
+/scripts/measure.ps1
