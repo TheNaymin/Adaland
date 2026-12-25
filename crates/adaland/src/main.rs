@@ -2,6 +2,7 @@
 
 mod app;
 mod audio;
+mod awake;
 mod clipboard;
 mod clock;
 mod crash;

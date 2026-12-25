@@ -198,6 +198,8 @@ pub enum Hit {
     TimerReset,
     WatchToggle,
     WatchReset,
+    Pomodoro,
+    Awake,
     Mic,
     Filter(Filter),
     PageBack,
@@ -287,8 +289,14 @@ pub const TIMER: ClockPanel = clock_panel(24.0);
 pub const WATCH: ClockPanel = clock_panel(284.0);
 /// Mutes the microphone. Only when that feature is on.
 pub const MIC: Rect = Rect::new(504.0, 18.0, 36.0, 36.0);
+pub const POMODORO: Rect = Rect::new(240.0, 10.0, 24.0, 24.0);
 pub const TIMER_LESS: Rect = Rect::new(184.0, 10.0, 24.0, 24.0);
 pub const TIMER_MORE: Rect = Rect::new(212.0, 10.0, 24.0, 24.0);
+
+/// Keeps the screen on. In line with the clocks when there is no microphone button.
+pub fn awake_button(has_mic: bool) -> Rect {
+    Rect::new(504.0, if has_mic { 58.0 } else { 39.0 }, 36.0, 36.0)
+}
 
 /// Volume control and tab buttons have the same place on every panel.
 pub fn volume_button(panel_h: f32) -> Rect {
@@ -385,6 +393,8 @@ pub fn controls(scene: Scene, facts: Facts) -> Vec<(Rect, Hit)> {
             (TIMER.reset, Hit::TimerReset),
             (WATCH.toggle, Hit::WatchToggle),
             (WATCH.reset, Hit::WatchReset),
+            (POMODORO, Hit::Pomodoro),
+            (awake_button(facts.has_mic), Hit::Awake),
         ]
         .into_iter()
         .chain(facts.has_mic.then_some((MIC, Hit::Mic)))
@@ -509,7 +519,7 @@ mod tests {
         ];
         for scene in [Scene::Media, Scene::Launch, Scene::Tools, Scene::Cards] {
             for (i, media) in facts().into_iter().enumerate() {
-                let facts = Facts { media, has_cards: i % 2 == 0 || scene == Scene::Cards, has_mic: true, cards: cards[i % 3] };
+                let facts = Facts { media, has_cards: i % 2 == 0 || scene == Scene::Cards, has_mic: i % 2 == 0, cards: cards[i % 3] };
                 let h = shape(scene, &Config::default(), media).h;
                 let mut all: Vec<Rect> = controls(scene, facts)
                     .into_iter()

@@ -18,6 +18,7 @@ const ICON_ID: u32 = 1;
 pub enum Action {
     ToggleHidden,
     PauseClipboard,
+    KeepAwake,
     Settings,
     SettingsFile,
     Quit,
@@ -69,10 +70,11 @@ impl Tray {
 
     /// Blocks until the user selects an entry or closes the menu.
     /// `paused` is `None` while there is no clipboard history.
-    pub fn menu(&self, hidden: bool, paused: Option<bool>) -> Option<Action> {
+    pub fn menu(&self, hidden: bool, awake: bool, paused: Option<bool>) -> Option<Action> {
         let s = strings();
         let mut entries = vec![(Action::ToggleHidden, if hidden { s.show } else { s.hide })];
         entries.extend(paused.map(|_| (Action::PauseClipboard, s.pause_clipboard)));
+        entries.push((Action::KeepAwake, s.keep_awake));
         entries.extend([(Action::Settings, s.settings), (Action::SettingsFile, s.settings_file), (Action::Quit, s.quit)]);
         unsafe {
             let menu = CreatePopupMenu().ok()?;
@@ -80,7 +82,11 @@ impl Tray {
                 if *action == Action::Quit {
                     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
                 }
-                let checked = *action == Action::PauseClipboard && paused == Some(true);
+                let checked = match action {
+                    Action::PauseClipboard => paused == Some(true),
+                    Action::KeepAwake => awake,
+                    _ => false,
+                };
                 let flags = if checked { MF_STRING | MF_CHECKED } else { MF_STRING };
                 let _ = AppendMenuW(menu, flags, i + 1, &HSTRING::from(*text));
             }

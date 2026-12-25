@@ -27,7 +27,8 @@ The main goal is low resource use. Measured values in the release build:
 | Media | Title, cover, play/pause, seek bar, switch player |
 | Volume and brightness | The island shows changes |
 | Battery and headphones | Charge, low battery and headphone connect messages |
-| Timer | Timer and stopwatch |
+| Timer | Timer, stopwatch and pomodoro |
+| Keep awake | A button and a tray entry keep the screen on |
 | Microphone | A shortcut mutes it in every program. Off until you set the shortcut |
 | Quick launch | 3 slots |
 | Clipboard history | Text, links and pictures. Off by default |
@@ -122,7 +123,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-- Version: 1.2.0.
+- Version: 1.3.0.
 - Windows 11 only.
 
 ## License

@@ -14,6 +14,7 @@ use adaland_core::media::TrackWatch;
 use adaland_core::power::{Notice, Reading};
 use adaland_core::state::{Event, Flash, Island};
 use adaland_core::store::{Origin, visible};
+use adaland_core::timer::{Phase, Pomodoro};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::System::Threading::INFINITE;
@@ -21,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, Result};
 
 use crate::audio::Audio;
+use crate::awake;
 use crate::clipboard::{self, Copied};
 use crate::clock::{self, now_ms, unix_ms};
 use crate::fullscreen;
@@ -386,11 +388,12 @@ impl App {
                 window::bring_to_top(self.hwnd);
             }
             Msg::ToggleHidden => self.send(Event::ToggleHidden),
-            Msg::TrayMenu => match self.tray.menu(self.island.user_hidden(), self.clipboard.is_some().then_some(self.copies_paused)) {
+            Msg::TrayMenu => match self.tray_menu() {
                 Some(Action::PauseClipboard) => {
                     self.copies_paused = !self.copies_paused;
                     self.listen_to_copies();
                 }
+                Some(Action::KeepAwake) => self.toggle_awake(),
                 Some(Action::ToggleHidden) => self.send(Event::ToggleHidden),
                 Some(Action::Settings) => launch::settings(0),
                 Some(Action::SettingsFile) => launch::edit(&settings::path()),
@@ -712,7 +715,16 @@ impl App {
             Hit::TimerLess => self.adjust_timer(-1),
             Hit::TimerMore => self.adjust_timer(1),
             Hit::TimerToggle => self.model.countdown.toggle(now),
-            Hit::TimerReset => self.model.countdown.reset(),
+            Hit::TimerReset => {
+                self.model.pomodoro = self.model.pomodoro.take().map(|_| Pomodoro::new());
+                self.model.countdown.reset();
+                self.model.countdown.set_length(self.timer_length());
+            }
+            Hit::Pomodoro if !self.model.countdown.is_active() => {
+                self.model.pomodoro = self.model.pomodoro.is_none().then(Pomodoro::new);
+                self.model.countdown.set_length(self.timer_length());
+            }
+            Hit::Awake => self.toggle_awake(),
             Hit::WatchToggle => self.model.stopwatch.toggle(now),
             Hit::WatchReset => self.model.stopwatch.reset(),
             Hit::Mic => self.toggle_mic(),
@@ -741,6 +753,25 @@ impl App {
             Hit::Next if track.is_some_and(|t| t.can_next) => self.media.next(),
             _ => {}
         }
+    }
+
+    fn tray_menu(&self) -> Option<Action> {
+        let paused = self.clipboard.is_some().then_some(self.copies_paused);
+        self.tray.menu(self.island.user_hidden(), self.model.awake, paused)
+    }
+
+    fn toggle_awake(&mut self) {
+        let on = !self.model.awake;
+        if awake::set(on) {
+            self.model.awake = on;
+        }
+        self.dirty = true;
+    }
+
+    /// Minutes of the timer, or of the phase that is next.
+    fn timer_length(&self) -> u32 {
+        let phase = |p: &Pomodoro| p.minutes(self.cfg.pomodoro_minutes, self.cfg.pomodoro_break_minutes);
+        self.model.pomodoro.as_ref().map_or(self.cfg.timer_minutes, phase)
     }
 
     fn adjust_timer(&mut self, minutes: i32) {
@@ -898,6 +929,13 @@ impl App {
         if self.cfg.timer_sound {
             let _ = unsafe { MessageBeep(MB_ICONASTERISK) };
         }
+        if let Some(phase) = self.model.pomodoro.as_mut().map(Pomodoro::end_phase) {
+            self.model.countdown.set_length(self.timer_length());
+            // Work waits for a click: nobody may be at the desk.
+            if phase != Phase::Work {
+                self.model.countdown.toggle(now_ms());
+            }
+        }
         self.dirty = true;
         self.send(Event::Flash(Flash::Timer));
     }
@@ -982,14 +1020,17 @@ impl App {
         let changed = |same: fn(&Config, &Config) -> bool| old.as_ref().is_none_or(|old| !same(old, &self.cfg));
         let power_changed =
             changed(|a, b| (a.power_flash, a.brightness_flash) == (b.power_flash, b.brightness_flash));
-        let (moved, timer_changed) = (changed(|a, b| a.position == b.position), changed(|a, b| a.timer_minutes == b.timer_minutes));
+        let (moved, timer_changed) = (changed(|a, b| a.position == b.position), changed(|a, b| {
+            let lengths = |c: &Config| (c.timer_minutes, c.pomodoro_minutes, c.pomodoro_break_minutes);
+            lengths(a) == lengths(b)
+        }));
         let launch_changed = changed(|a, b| a.quick_launch == b.quick_launch);
         if power_changed {
             self.power = None;
             self.power = Some(power::Watch::new(self.hwnd, &self.cfg));
         }
         if timer_changed {
-            self.model.countdown.set_length(self.cfg.timer_minutes);
+            self.model.countdown.set_length(self.timer_length());
         }
         if moved && let Some(scene) = self.scene {
             // No flight over the screen: the island starts at its new edge.

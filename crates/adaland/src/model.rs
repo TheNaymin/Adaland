@@ -6,7 +6,7 @@ use adaland_core::layout::{CardFacts, Facts, MediaFacts, SLOTS};
 use adaland_core::media::Timeline;
 use adaland_core::power::PowerWatch;
 use adaland_core::store::{Kind, Origin, Record};
-use adaland_core::timer::{Countdown, Stopwatch};
+use adaland_core::timer::{Countdown, Pomodoro, Stopwatch};
 
 /// Premultiplied BGRA pixels, ready for Direct2D.
 pub struct Pixels {
@@ -139,6 +139,10 @@ pub struct Model {
     pub slots: [Option<String>; SLOTS],
     pub countdown: Countdown,
     pub stopwatch: Stopwatch,
+    /// The countdown goes through work and breaks.
+    pub pomodoro: Option<Pomodoro>,
+    /// The screen stays on.
+    pub awake: bool,
     pub power: PowerWatch,
     pub brightness: u8,
     /// Last headphone that was connected or removed.
@@ -162,6 +166,8 @@ impl Model {
             slots: Default::default(),
             countdown: Countdown::new(timer_minutes),
             stopwatch: Stopwatch::new(),
+            pomodoro: None,
+            awake: false,
             power: PowerWatch::default(),
             brightness: 0,
             headset: None,
@@ -175,6 +181,11 @@ impl Model {
                 clipboard_on: false,
             },
         }
+    }
+
+    /// Nothing to take back: the timer is new, and so is the round.
+    pub fn timer_is_fresh(&self) -> bool {
+        !self.countdown.is_active() && self.pomodoro.as_ref().is_none_or(|p| *p == Pomodoro::new())
     }
 
     pub fn facts(&self) -> Facts {

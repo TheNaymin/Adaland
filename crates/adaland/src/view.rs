@@ -5,6 +5,7 @@ use adaland_core::config::{Config, Mode, Position};
 use adaland_core::layout::*;
 use adaland_core::media::format_time;
 use adaland_core::state::{Flash, Tab};
+use adaland_core::timer::{Phase, Pomodoro};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::core::Result;
@@ -145,7 +146,15 @@ impl Painter<'_> {
                 let level = self.model.brightness as f32 / 100.0;
                 self.level(icon::BRIGHTNESS, level, self.colors.text, self.colors.accent);
             }
-            Scene::Flash(Flash::Timer) => self.notice(icon::TIMER, strings().time_is_up, ""),
+            Scene::Flash(Flash::Timer) => {
+                // The next phase is already here.
+                let text = match self.model.pomodoro.as_ref().map(Pomodoro::phase) {
+                    None => strings().time_is_up,
+                    Some(Phase::Work) => strings().back_to_work,
+                    Some(_) => strings().break_time,
+                };
+                self.notice(icon::TIMER, text, "");
+            }
             Scene::Flash(Flash::Message) => {
                 let Some(message) = &self.model.message else { return };
                 let at = |x, w| self.at(Rect::new(x, 0.0, w, 44.0));
@@ -295,6 +304,20 @@ impl Painter<'_> {
         self.text(glyph, &self.canvas.icon, Align::Center, r, c);
     }
 
+    /// Round button of something that is on or off.
+    fn lamp(&self, hit: Hit, r: Rect, glyph: &str, lit: bool, on: bool) {
+        let r = self.at(r);
+        if on {
+            self.feedback(hit, r, r.h / 2.0);
+        }
+        let c = match (lit, on) {
+            (true, _) => self.colors.accent,
+            (_, true) => self.colors.text,
+            _ => self.colors.track,
+        };
+        self.text(glyph, &self.canvas.icon, Align::Center, r, c);
+    }
+
     fn play_button(&self, hit: Hit, r: Rect, playing: bool) {
         let r = self.at(r);
         let glyph = if playing { icon::PAUSE } else { icon::PLAY };
@@ -314,12 +337,27 @@ impl Painter<'_> {
             self.text(&format_time(ms), &self.canvas.clock_big, Align::Left, self.at(l.digits), c);
         };
         // The length of a timer that did not start is a setting, so it is not dim.
-        clock(&TIMER, strings().timer, timer.shown_ms(now), true);
+        let s = strings();
+        let caption = match &self.model.pomodoro {
+            None => s.timer.to_string(),
+            Some(p) => {
+                let name = match p.phase() {
+                    Phase::Work => s.work,
+                    Phase::Break => s.rest,
+                    Phase::LongBreak => s.long_rest,
+                };
+                format!("{name} {}/{}", p.number(), Pomodoro::ROUND)
+            }
+        };
+        clock(&TIMER, &caption, timer.shown_ms(now), true);
         clock(&WATCH, strings().stopwatch, watch.elapsed_ms(now), watch.is_active());
         self.button(Hit::TimerLess, TIMER_LESS, icon::REMOVE, true);
         self.button(Hit::TimerMore, TIMER_MORE, icon::ADD, true);
         self.play_button(Hit::TimerToggle, TIMER.toggle, timer.is_running());
-        self.button(Hit::TimerReset, TIMER.reset, icon::RESET, timer.is_active());
+        // Not during a run: a click must not throw the time away.
+        self.lamp(Hit::Pomodoro, POMODORO, icon::POMODORO, self.model.pomodoro.is_some(), !timer.is_active());
+        self.lamp(Hit::Awake, awake_button(self.model.mic_on), icon::AWAKE, self.model.awake, true);
+        self.button(Hit::TimerReset, TIMER.reset, icon::RESET, !self.model.timer_is_fresh());
         self.play_button(Hit::WatchToggle, WATCH.toggle, watch.is_running());
         self.button(Hit::WatchReset, WATCH.reset, icon::RESET, watch.is_active());
         if self.model.mic_on {
