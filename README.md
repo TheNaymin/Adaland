@@ -28,6 +28,7 @@ The main goal is low resource use. Measured values in the release build:
 | Volume and brightness | The island shows changes |
 | Battery and headphones | Charge, low battery and headphone connect messages |
 | Timer | Timer and stopwatch |
+| Microphone | A shortcut mutes it in every program. Off until you set the shortcut |
 | Quick launch | 3 slots |
 | Clipboard history | Text, links and pictures. Off by default |
 | Drop shelf | Drop files, text, links or pictures on the island. Drag them out later |
@@ -107,7 +108,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-- Version: 1.0.1.
+- Version: 1.1.0.
 - Windows 11 only.
 
 ## License

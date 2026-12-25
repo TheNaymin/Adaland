@@ -15,7 +15,7 @@ use windows::Win32::UI::Shell::ABN_FULLSCREENAPP;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, Result, w};
 
-use crate::input::{HOTKEY_TOGGLE, VolumeKey};
+use crate::input::{HOTKEY_MIC, HOTKEY_TOGGLE, VolumeKey};
 use crate::messages::{Msg, WM_WAKE, push};
 use crate::power;
 use crate::render::Surface;
@@ -237,6 +237,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             return unsafe { DefWindowProcW(hwnd, msg, wp, lp) };
         }
         WM_HOTKEY if wp.0 as i32 == HOTKEY_TOGGLE => push(Msg::ToggleHidden),
+        WM_HOTKEY if wp.0 as i32 == HOTKEY_MIC => push(Msg::MicKey),
         WM_HOTKEY => {
             if let Some(key) = VolumeKey::from_hotkey(wp.0 as i32) {
                 push(Msg::VolumeKey(key));

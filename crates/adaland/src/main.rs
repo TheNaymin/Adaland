@@ -16,6 +16,7 @@ mod input;
 mod launch;
 mod media;
 mod messages;
+mod mic;
 mod model;
 mod player;
 mod power;

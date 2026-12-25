@@ -28,6 +28,7 @@ Ana hedef düşük kaynak kullanımıdır. Release sürümde ölçülen değerle
 | Ses ve parlaklık | Ses ve parlaklık değişince ada gösterir |
 | Pil ve kulaklık | Şarj, düşük pil ve kulaklık bağlantı mesajları |
 | Zamanlayıcı | Zamanlayıcı ve kronometre |
+| Mikrofon | Bir kısayol onu bütün programlarda sessize alır. Kısayolu seçene kadar kapalıdır |
 | Hızlı başlatma | 3 yuva |
 | Pano geçmişi | Metin, bağlantı ve resim. Varsayılan olarak kapalı |
 | Bırakma rafı | Dosya, metin, bağlantı veya resmi adaya bırak. Sonra dışarı sürükle |
@@ -107,7 +108,7 @@ Taşınabilir sürüm: "Windows ile başla" seçeneğini kapat, sonra program kl
 
 ## Durum
 
-- Sürüm: 1.0.1.
+- Sürüm: 1.1.0.
 - Yalnızca Windows 11.
 
 ## Lisans

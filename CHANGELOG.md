@@ -6,6 +6,12 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
+### Added
+
+- Mute the microphone in every program with a shortcut (`mic_hotkey`, empty by default). The island shows the new state, and the tools tab gets a button. While the shortcut is empty, Adaland does not touch the microphone.
+
 ## [1.0.1] - 2026-12-25
 
 ### Added
@@ -46,6 +52,7 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/TheNaymin/Adaland/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/TheNaymin/Adaland/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/TheNaymin/Adaland/releases/tag/v1.0.0

@@ -164,6 +164,12 @@ pub fn run(folder: &str) -> Result<()> {
         shot("media", Scene::Media, Some(Hit::PlayPause), &model)?;
         shot("launch", Scene::Launch, Some(Hit::Slot(1)), &model)?;
         shot("tools", Scene::Tools, Some(Hit::Tab(Tab::Media)), &model)?;
+        for (name, muted) in [("mic-on", Some(false)), ("mic-off", Some(true)), ("mic-none", None)] {
+            (model.mic_on, model.mic_muted) = (true, muted);
+            shot(name, Scene::Flash(Flash::Mic), None, &model)?;
+            shot(&format!("tools-{name}"), Scene::Tools, Some(Hit::Mic), &model)?;
+        }
+        model.mic_on = false;
         shot("volume", Scene::Flash(Flash::Volume), None, &model)?;
         shot("track", Scene::Flash(Flash::Media), None, &model)?;
         for (name, filter, on, page, count, hover) in [

@@ -7,6 +7,7 @@ use windows::Win32::UI::Input::*;
 
 /// Hotkey id of "show or hide"; the next three are the volume keys.
 pub const HOTKEY_TOGGLE: i32 = 1;
+pub const HOTKEY_MIC: i32 = 5;
 const VOLUME_KEYS: [(i32, VIRTUAL_KEY, VolumeKey); 3] =
     [(2, VK_VOLUME_DOWN, VolumeKey::Down), (3, VK_VOLUME_UP, VolumeKey::Up), (4, VK_VOLUME_MUTE, VolumeKey::Mute)];
 

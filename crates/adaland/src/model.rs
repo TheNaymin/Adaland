@@ -132,6 +132,10 @@ pub struct Model {
     pub seek_preview: Option<f32>,
     /// `None` without an output device.
     pub volume: Option<Volume>,
+    /// The microphone button is there.
+    pub mic_on: bool,
+    /// `None` without a microphone.
+    pub mic_muted: Option<bool>,
     pub slots: [Option<String>; SLOTS],
     pub countdown: Countdown,
     pub stopwatch: Stopwatch,
@@ -151,6 +155,8 @@ impl Model {
             track: None,
             seek_preview: None,
             volume: None,
+            mic_on: false,
+            mic_muted: None,
             slots: Default::default(),
             countdown: Countdown::new(timer_minutes),
             stopwatch: Stopwatch::new(),
@@ -176,7 +182,7 @@ impl Model {
             has_shelf: c.shelf_on,
             offer: c.offers_clipboard(),
         };
-        Facts { media: self.media_facts(), has_cards: c.shelf_on || c.clipboard_on, cards }
+        Facts { media: self.media_facts(), has_cards: c.shelf_on || c.clipboard_on, has_mic: self.mic_on, cards }
     }
 
     pub fn media_facts(&self) -> MediaFacts {
