@@ -23,7 +23,7 @@ Ana hedef düşük kaynak kullanımıdır. Release sürümde ölçülen değerle
 | Özellik | Açıklama |
 | --- | --- |
 | Ada biçimi | İnce çizgi, yüzen ada veya çentik |
-| Konum | Ekranın her kenarı, her monitör |
+| Konum | Ekranın her kenarı, istenen monitör veya hepsi |
 | Medya | Başlık, kapak, oynat/duraklat, ilerleme çubuğu, oynatıcı değiştirme |
 | Ses ve parlaklık | Ses ve parlaklık değişince ada gösterir |
 | Pil ve kulaklık | Şarj, düşük pil ve kulaklık bağlantı mesajları |
@@ -126,7 +126,7 @@ Taşınabilir sürüm: "Windows ile başla" seçeneğini kapat, sonra program kl
 
 ## Durum
 
-- Sürüm: 1.6.1.
+- Sürüm: 1.7.0.
 - Yalnızca Windows 11.
 
 ## Lisans

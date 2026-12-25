@@ -6,6 +6,12 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-26
+
+### Added
+
+- An island on every monitor (`monitor = "all"`; Look, Monitor, All). Messages show on all of them, a panel opens only where the pointer is. A full-screen app hides only the island of its own monitor.
+
 ## [1.6.1] - 2026-12-26
 
 ### Fixed
@@ -90,7 +96,8 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/TheNaymin/Adaland/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/TheNaymin/Adaland/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/TheNaymin/Adaland/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/TheNaymin/Adaland/compare/v1.4.0...v1.5.0

@@ -13,7 +13,7 @@ use adaland_core::drives::{UsbDisk, letters};
 use adaland_core::layout::*;
 use adaland_core::media::TrackWatch;
 use adaland_core::power::{Notice, Reading};
-use adaland_core::state::{Event, Flash, Island};
+use adaland_core::state::{Tab, resting, Event, Flash, Island};
 use adaland_core::store::{Origin, visible};
 use adaland_core::timer::{Phase, Pomodoro};
 use windows::Win32::Foundation::*;
@@ -28,7 +28,6 @@ use crate::clipboard::{self, Copied};
 use crate::clock::{self, now_ms, unix_ms};
 use crate::downloads;
 use crate::drives;
-use crate::fullscreen;
 use crate::headset;
 use crate::input::{self, HOTKEY_MIC, HOTKEY_TOGGLE, VolumeKey};
 use crate::launch;
@@ -43,6 +42,7 @@ use crate::power;
 use crate::render::Renderer;
 use crate::settings::{self, Watch};
 use crate::settings_ui;
+use crate::screens::Screen;
 use crate::shelf::{self, Dropped};
 use crate::store::{self, Files, Vault};
 use crate::strings::strings;
@@ -66,11 +66,13 @@ const MAX_ON_SHELF: usize = 500;
 const WITH_TIMELINE: MediaFacts = MediaFacts { has_timeline: true, many_sessions: false };
 
 /// Size of the biggest place that shows the cover.
-fn cover_px(place: Placement) -> u32 {
-    (media_panel(WITH_TIMELINE).cover.w * place.scale).ceil() as u32
+fn cover_px(places: &[Placement]) -> u32 {
+    let scale = places.iter().map(|p| p.scale).fold(1.0, f32::max);
+    (media_panel(WITH_TIMELINE).cover.w * scale).ceil() as u32
 }
 
 pub struct App {
+    /// The main window: hotkeys, tray and system messages.
     hwnd: HWND,
     cfg: Config,
     /// The file that `cfg` comes from.
@@ -78,7 +80,10 @@ pub struct App {
     /// `None` when the settings folder cannot be watched.
     watch: Option<Watch>,
     config_at: Option<u64>,
-    place: Placement,
+    /// The main window is the first. Never empty.
+    screens: Vec<Screen>,
+    /// Index of the island that the pointer is on, or was on last.
+    active: usize,
     /// `None` while the drawing device is lost.
     renderer: Option<Renderer>,
     view: View,
@@ -107,8 +112,6 @@ pub struct App {
     /// Exists while the clipboard history is on and not paused.
     copies: Option<clipboard::Listener>,
     copies_paused: bool,
-    /// Exists while the shelf is on.
-    drop_target: Option<shelf::Target>,
     /// Exists while finished downloads go to the shelf.
     downloads: Option<downloads::Watch>,
     /// Where the button went down on a card, in physical pixels.
@@ -116,7 +119,6 @@ pub struct App {
     /// A record gets too old at this time.
     store_at: Option<u64>,
     devices: DeviceWatch,
-    fullscreen: Option<fullscreen::Watch>,
     fullscreen_at: Option<u64>,
 
     island: Island,
@@ -129,6 +131,7 @@ pub struct App {
     /// Last pointer position in DPI-independent units, while it is on the window.
     pointer: Option<(f32, f32)>,
     /// A flash can grow under a pointer that does not move. That is not a hover.
+    /// Position on the screen.
     parked: Option<(i32, i32)>,
     hover: Option<Hit>,
     pressed: Option<Hit>,
@@ -140,8 +143,6 @@ pub struct App {
     dirty: bool,
     moving: bool,
     last_frame: Option<Instant>,
-    /// The swap chain gave permission for one frame that is not drawn yet.
-    frame_ready: bool,
     /// The drawing device is gone; build a new one at this time.
     device_at: Option<u64>,
 }
@@ -150,7 +151,7 @@ impl App {
     pub fn new() -> Result<Self> {
         let config_file = settings::read_or_create().unwrap_or_default();
         let (cfg, warnings) = settings::parse_file(&config_file);
-        let place = window::placement(&cfg);
+        let place = window::placements(&cfg)[0];
         let hwnd = window::create(place)?;
         messages::set_target(hwnd);
         let renderer = Renderer::new(hwnd, place.surface())?;
@@ -163,13 +164,14 @@ impl App {
             config_file,
             watch: Watch::new(),
             config_at: None,
-            place,
+            screens: vec![Screen::new(hwnd, place)],
+            active: 0,
             renderer: Some(renderer),
             view,
             palette: theme::palette(&cfg),
             model: Model::new(cfg.timer_minutes),
             cover: None,
-            media: Media::start(cover_px(place)),
+            media: Media::start(cover_px(&[place])),
             tracks: TrackWatch::default(),
             audio: Audio::new().ok(),
             tray: Tray::new(hwnd),
@@ -184,12 +186,10 @@ impl App {
             clipboard: None,
             copies: None,
             copies_paused: false,
-            drop_target: None,
             downloads: None,
             card_grip: None,
             store_at: None,
             devices: DeviceWatch::new(now_ms()),
-            fullscreen: None,
             fullscreen_at: None,
             island,
             motion: Motion::new(target),
@@ -206,7 +206,6 @@ impl App {
             dirty: true,
             moving: false,
             last_frame: None,
-            frame_ready: false,
             device_at: None,
             cfg,
         };
@@ -220,21 +219,16 @@ impl App {
     pub fn run(mut self) -> Result<()> {
         let mut msg = MSG::default();
         loop {
-            let waits_for_frame = self.wants_frame() && !self.frame_ready;
-            let frame = self.renderer.as_ref().filter(|_| waits_for_frame).map(Renderer::frame_handle);
-            let config = self.watch.as_ref().map(Watch::handle);
-            let mut handles = [HANDLE::default(); 2];
-            let mut count = 0;
-            for handle in [frame, config].into_iter().flatten() {
-                handles[count] = handle;
-                count += 1;
-            }
-            let (handles, timeout) = (&handles[..count], self.timeout());
-            let woke = unsafe { MsgWaitForMultipleObjectsEx(Some(handles), timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
-            let signaled = handles.get((woke.0 - WAIT_OBJECT_0.0) as usize).copied();
-            if signaled.is_some() && signaled == frame {
-                self.frame_ready = true;
-            } else if signaled.is_some() {
+            // Frames first, then the settings folder.
+            let mut handles = self.awaited_frames();
+            let frames = handles.len();
+            handles.extend(self.watch.as_ref().map(Watch::handle));
+            let timeout = self.timeout();
+            let woke = unsafe { MsgWaitForMultipleObjectsEx(Some(&handles), timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
+            let signaled = woke.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
+            if signaled < frames {
+                self.frame_came(handles[signaled]);
+            } else if signaled < handles.len() {
                 self.config_at = Some(now_ms() + CONFIG_SETTLE_MS);
                 self.watch = self.watch.take().filter(Watch::rearm);
             }
@@ -249,14 +243,39 @@ impl App {
             }
             self.tick();
             self.sync();
-            if self.frame_ready && self.wants_frame() {
+            if self.screens[self.active].ready && self.wants_frame() {
                 self.draw();
             }
+            self.draw_others();
         }
     }
 
     fn wants_frame(&self) -> bool {
         self.scene.is_some() && self.device_at.is_none() && (self.dirty || self.moving)
+    }
+
+    /// Every monitor has its own speed, so every window waits for its own frame.
+    fn awaited_frames(&self) -> Vec<HANDLE> {
+        let Some(renderer) = self.renderer.as_ref().filter(|_| self.device_at.is_none()) else { return Vec::new() };
+        let wants = |i: usize, s: &Screen| !s.ready && if i == self.active { self.wants_frame() } else { s.shown && s.owed };
+        let waiting = self.screens.iter().enumerate().filter(|(i, s)| wants(*i, s));
+        waiting.filter_map(|(i, _)| renderer.frame_handle(i)).collect()
+    }
+
+    fn frame_came(&mut self, handle: HANDLE) {
+        if let Some(renderer) = &self.renderer {
+            for (i, screen) in self.screens.iter_mut().enumerate() {
+                screen.ready |= renderer.frame_handle(i) == Some(handle);
+            }
+        }
+    }
+
+    fn place(&self) -> Placement {
+        self.screens[self.active].place
+    }
+
+    fn capture_mouse(&self, on: bool) {
+        window::capture_mouse(self.screens[self.active].hwnd, on);
     }
 
     /// Time to the next deadline. Without one the process sleeps until a message.
@@ -272,11 +291,21 @@ impl App {
     }
 
     fn clock_visible(&self) -> bool {
-        matches!(self.scene, Some(Scene::Idle | Scene::Launch))
+        self.rests_elsewhere() || matches!(self.scene, Some(Scene::Idle | Scene::Launch))
     }
 
-    /// Next change of a running time, and only while the scene shows it.
+    /// Another monitor shows clock and timer beside an open panel.
+    fn rests_elsewhere(&self) -> bool {
+        self.screens.len() > 1 && self.scene.is_some_and(Scene::is_for_one) && self.rest_scene() == Scene::Idle
+    }
+
+    /// Next change of a running time, and only while a scene shows it.
     fn next_second(&self, now: u64) -> Option<u64> {
+        let elsewhere = self.rests_elsewhere().then(|| self.model.countdown.next_change(now, true)).flatten();
+        [elsewhere, self.next_second_here(now)].into_iter().flatten().min()
+    }
+
+    fn next_second_here(&self, now: u64) -> Option<u64> {
         match self.scene? {
             Scene::Media => {
                 let wait = self.model.track.as_ref()?.timeline.as_ref()?.ms_to_next_second(now)?;
@@ -297,7 +326,8 @@ impl App {
 
     fn handle(&mut self, msg: Msg) {
         match msg {
-            Msg::PointerMove(x, y) if self.parked == Some((x, y)) => {}
+            Msg::PointerOn(window) => self.pointer_on(window),
+            Msg::PointerMove(x, y) if self.parked == Some((x + self.place().x, y + self.place().y)) => {}
             Msg::PointerMove(x, y) => {
                 self.point_at(x, y);
                 self.drag_card(x, y);
@@ -312,11 +342,11 @@ impl App {
                 self.dirty = true;
                 if let Some(Hit::Card(i)) = self.hover {
                     // A fast drag must not lose its first move outside of the window.
-                    window::capture_mouse(self.hwnd, true);
+                    self.capture_mouse(true);
                     self.card_grip = Some((i, x, y));
                 }
                 if self.hover == Some(Hit::Seek) && self.model.track.as_ref().is_some_and(|t| t.can_seek) {
-                    window::capture_mouse(self.hwnd, true);
+                    self.capture_mouse(true);
                     self.send(Event::Drag(true));
                     self.preview_seek();
                 }
@@ -326,7 +356,7 @@ impl App {
                 let pressed = self.pressed.take();
                 self.dirty = true;
                 if self.card_grip.take().is_some() {
-                    window::capture_mouse(self.hwnd, false);
+                    self.capture_mouse(false);
                 }
                 if let Some(fraction) = self.model.seek_preview.take() {
                     self.seek(fraction);
@@ -402,7 +432,9 @@ impl App {
                 }
                 self.check_fullscreen();
                 self.fullscreen_at = Some(now_ms() + FULLSCREEN_SETTLE_MS);
-                window::bring_to_top(self.hwnd);
+                for screen in &self.screens {
+                    window::bring_to_top(screen.hwnd);
+                }
             }
             Msg::ToggleHidden => self.send(Event::ToggleHidden),
             Msg::TrayMenu => match self.tray_menu() {
@@ -425,8 +457,10 @@ impl App {
             Msg::TaskbarCreated => {
                 self.tray.refresh();
                 // The app bar registration was lost with the old Explorer.
-                self.fullscreen = None;
-                self.fullscreen = self.needs_foreground().then(|| fullscreen::Watch::new(self.hwnd));
+                for screen in &mut self.screens {
+                    screen.watch = None;
+                }
+                self.equip_screens();
             }
             Msg::Quit => unsafe { PostQuitMessage(0) },
             Msg::CaptureLost => {
@@ -643,7 +677,7 @@ impl App {
         }
         self.card_grip = None;
         self.pressed = None;
-        window::capture_mouse(self.hwnd, false);
+        self.capture_mouse(false);
         let Some(card) = self.model.cards.page.get(index).filter(|c| !c.missing) else { return };
         let vault = if card.origin == Origin::Shelf { &self.shelf } else { &self.clipboard };
         if let Some(vault) = vault
@@ -917,7 +951,7 @@ impl App {
     }
 
     fn end_drag(&mut self) {
-        window::capture_mouse(self.hwnd, false);
+        self.capture_mouse(false);
         self.dirty = true;
         self.send(Event::Drag(false));
         self.pointer_changed();
@@ -932,7 +966,7 @@ impl App {
 
     fn point_at(&mut self, x: i32, y: i32) {
         self.parked = None;
-        self.pointer = Some((x as f32 / self.place.scale, y as f32 / self.place.scale));
+        self.pointer = Some((x as f32 / self.place().scale, y as f32 / self.place().scale));
         self.pointer_changed();
         if self.model.seek_preview.is_some() {
             self.preview_seek();
@@ -993,7 +1027,10 @@ impl App {
     fn rebuild_device(&mut self) -> Result<()> {
         // A window can have one composition target, so the old one goes first.
         self.renderer = None;
-        let renderer = Renderer::new(self.hwnd, self.place.surface())?;
+        let mut renderer = Renderer::new(self.hwnd, self.screens[0].place.surface())?;
+        for screen in &self.screens[1..] {
+            renderer.add(screen.hwnd, screen.place.surface())?;
+        }
         self.view = View::new(&renderer.ctx)?;
         self.renderer = Some(renderer);
         self.view.set_cover(self.cover.as_ref());
@@ -1001,7 +1038,9 @@ impl App {
             self.load_slot_icons();
         }
         self.load_cards();
-        self.frame_ready = false;
+        for screen in &mut self.screens {
+            (screen.ready, screen.owed) = (false, true);
+        }
         self.dirty = true;
         Ok(())
     }
@@ -1021,30 +1060,97 @@ impl App {
         self.send(Event::Flash(Flash::Timer));
     }
 
-    /// Moves the window to the place that the settings and the monitors ask for.
+    /// Moves the windows to the places that the settings and the monitors ask for.
     fn relocate(&mut self) {
-        let place = window::placement(&self.cfg);
-        let old = std::mem::replace(&mut self.place, place);
-        if place == old {
+        let places = window::placements(&self.cfg);
+        if places.iter().eq(self.screens.iter().map(|s| &s.place)) {
             return;
         }
-        window::set_placement(self.hwnd, place);
-        if place.monitor != old.monitor && self.fullscreen.is_some() {
-            // The shell reports full screen only for the monitor of the registration.
-            self.fullscreen = None;
-            self.fullscreen = Some(fullscreen::Watch::new(self.hwnd));
+        let old_place = self.place();
+        if self.active >= places.len() {
+            // Its monitor is gone, or the setting changed.
+            self.leave_screen(0);
         }
-        if place.surface() != old.surface() {
-            if self.renderer.as_ref().is_some_and(|r| r.resize(place.surface()).is_err()) {
+        if places.len() < self.screens.len() {
+            // The picture goes before its window.
+            if let Some(renderer) = &mut self.renderer {
+                renderer.truncate(places.len());
+            }
+            self.screens.drain(places.len()..).for_each(Screen::close);
+        }
+        for (i, &place) in places.iter().enumerate() {
+            let Some(screen) = self.screens.get_mut(i) else {
+                let Ok(hwnd) = window::create_mirror(place) else { break };
+                self.screens.push(Screen::new(hwnd, place));
+                if self.renderer.as_mut().is_some_and(|r| r.add(hwnd, place.surface()).is_err()) {
+                    self.device_at = Some(now_ms());
+                }
+                continue;
+            };
+            let old = std::mem::replace(&mut screen.place, place);
+            if place == old {
+                continue;
+            }
+            screen.owed = true;
+            window::set_placement(screen.hwnd, place);
+            if place.monitor != old.monitor {
+                // The shell reports full screen only for the monitor of the registration.
+                screen.watch = None;
+            }
+            if place.surface() != old.surface() && self.renderer.as_mut().is_some_and(|r| r.resize(i, place.surface()).is_err()) {
                 self.device_at = Some(now_ms());
             }
-            self.media.set_cover_size(cover_px(place));
-            if self.scene == Some(Scene::Launch) {
-                self.load_slot_icons();
-            }
+        }
+        self.equip_screens();
+        self.media.set_cover_size(cover_px(&places));
+        if self.place().scale != old_place.scale && self.scene == Some(Scene::Launch) {
+            self.load_slot_icons();
         }
         self.update_region();
+        self.check_fullscreen();
         self.dirty = true;
+    }
+
+    fn equip_screens(&mut self) {
+        let (watches, takes_drops) = (self.needs_foreground(), self.shelf.is_some());
+        for (i, screen) in self.screens.iter_mut().enumerate() {
+            screen.equip(i == 0, watches, takes_drops);
+        }
+    }
+
+    fn pointer_on(&mut self, window: isize) {
+        if let Some(i) = self.screens.iter().position(|s| s.hwnd.0 as isize == window).filter(|i| *i != self.active) {
+            self.leave_screen(i);
+        }
+    }
+
+    /// Makes another island the active one. An open panel closes at once: its
+    /// window shows the island at rest from now on.
+    fn leave_screen(&mut self, next: usize) {
+        self.pointer = None;
+        self.card_grip = None;
+        let was_for_one = self.others_rest();
+        self.send(Event::OtherMonitor);
+        self.sync();
+        self.active = next;
+        window::set_pointer_on(self.screens[next].hwnd);
+        if was_for_one && let Some(scene) = self.scene {
+            self.old_scene = scene;
+            self.motion.snap(self.target);
+        }
+        for screen in &mut self.screens {
+            screen.owed = true;
+        }
+        self.update_region();
+        self.update_hover();
+        self.dirty = true;
+    }
+
+    fn show_screens(&mut self) {
+        let on = self.scene.is_some();
+        for screen in &mut self.screens {
+            screen.show(on && !screen.covered);
+        }
     }
 
     /// Takes the volume keys only while the island can show the result. Else
@@ -1070,10 +1176,27 @@ impl App {
         self.cfg.hide_in_fullscreen || self.cfg.monitor == MonitorChoice::Pointer
     }
 
+    /// A full-screen app hides the island of its own monitor. When every monitor has
+    /// one, the island itself is hidden.
     fn check_fullscreen(&mut self) {
-        let monitor = self.place.monitor;
-        let on = self.fullscreen.as_mut().is_some_and(|f| f.is_active(monitor));
-        self.send(Event::Fullscreen(on));
+        let mut all = true;
+        for screen in &mut self.screens {
+            let monitor = screen.place.monitor;
+            screen.covered = screen.watch.as_mut().is_some_and(|w| w.is_active(monitor));
+            all &= screen.covered;
+        }
+        if all || !self.cfg.hide_in_fullscreen {
+            for screen in &mut self.screens {
+                screen.covered = false;
+            }
+        }
+        self.send(Event::Fullscreen(all));
+        if self.screens[self.active].covered
+            && let Some(free) = self.screens.iter().position(|s| !s.covered)
+        {
+            self.leave_screen(free);
+        }
+        self.show_screens();
     }
 
     fn report(&self, warnings: &[Warning]) {
@@ -1154,9 +1277,7 @@ impl App {
         for keys in self.tray.set_hotkeys([(HOTKEY_TOGGLE, &self.cfg.hotkey), (HOTKEY_MIC, &self.cfg.mic_hotkey)]) {
             self.tray.notify(keys, strings().hotkey_in_use);
         }
-        if self.needs_foreground() != self.fullscreen.is_some() {
-            self.fullscreen = self.needs_foreground().then(|| fullscreen::Watch::new(self.hwnd));
-        }
+        self.equip_screens();
         self.check_fullscreen();
         self.palette = theme::palette(&self.cfg);
         self.apply_animation_style();
@@ -1174,9 +1295,6 @@ impl App {
         }
         self.open_stores();
         self.listen_to_copies();
-        if self.shelf.is_some() != self.drop_target.is_some() {
-            self.drop_target = self.shelf.as_ref().and_then(|_| shelf::Target::new(self.hwnd).ok());
-        }
         let watched = self.cfg.shelf_downloads && self.shelf.is_some();
         if watched != self.downloads.is_some() {
             self.downloads = watched.then(|| downloads::Watch::new().ok()).flatten();
@@ -1213,7 +1331,7 @@ impl App {
 
     fn load_slot_icons(&mut self) {
         self.clear_slot_icons();
-        launch::load_icons(&self.cfg.quick_launch, (SLOT_ICON * self.place.scale).ceil() as u32);
+        launch::load_icons(&self.cfg.quick_launch, (SLOT_ICON * self.place().scale).ceil() as u32);
     }
 
     fn clear_slot_icons(&mut self) {
@@ -1246,7 +1364,7 @@ impl App {
             if self.scene.take().is_some() {
                 self.mixer = None;
                 self.model.apps.clear();
-                window::set_visible(self.hwnd, false);
+                self.show_screens();
                 self.pointer = None;
                 self.hover = None;
                 self.pressed = None;
@@ -1254,7 +1372,7 @@ impl App {
                 self.last_frame = None;
                 self.second_at = None;
                 if self.model.seek_preview.take().is_some() {
-                    window::capture_mouse(self.hwnd, false);
+                    self.capture_mouse(false);
                 }
                 self.media.watch_timeline(false);
             }
@@ -1282,7 +1400,7 @@ impl App {
         }
         self.target = target;
         if self.pointer.is_none() && matches!(next, Scene::Flash(_)) {
-            self.parked = Some(window::pointer_position(self.place));
+            self.parked = Some(window::pointer_position());
         }
         if was_hidden {
             self.motion.snap(target);
@@ -1297,13 +1415,23 @@ impl App {
         }
         self.update_region();
         if was_hidden {
-            window::set_visible(self.hwnd, true);
+            self.show_screens();
         }
         // The island moved under a pointer that did not.
         self.pointer_changed();
     }
 
-    /// At rest the window is exactly the island. In motion it covers start,
+    /// What the island shows when nothing happens.
+    fn rest_scene(&self) -> Scene {
+        Scene::of(resting(&self.cfg), Tab::Media).unwrap_or(Scene::Idle)
+    }
+
+    /// A panel is on the active monitor only. The others rest until it is closed.
+    fn others_rest(&self) -> bool {
+        self.scene.is_some_and(Scene::is_for_one) || self.moving && self.old_scene.is_for_one()
+    }
+
+    /// At rest a window is exactly the island. In motion it covers start,
     /// target and the overshoot of the spring.
     fn update_region(&self) {
         let Some(scene) = self.scene else { return };
@@ -1312,12 +1440,22 @@ impl App {
         } else {
             hot_area(scene, self.target, &self.cfg)
         };
-        window::set_region(self.hwnd, area, self.place.scale);
+        let others = if self.others_rest() {
+            let rest = self.rest_scene();
+            hot_area(rest, shape(rest, &self.cfg, MediaFacts::default()), &self.cfg)
+        } else {
+            area
+        };
+        for (i, screen) in self.screens.iter().enumerate() {
+            window::set_region(screen.hwnd, if i == self.active { area } else { others }, screen.place.scale);
+        }
     }
 
     fn draw(&mut self) {
         let Some(scene) = self.scene else { return };
-        self.frame_ready = false;
+        self.screens[self.active].ready = false;
+        // During the motion of a panel the others do not change.
+        let others_change = self.dirty || !self.others_rest();
         self.dirty = false;
         if self.moving {
             let now = Instant::now();
@@ -1325,9 +1463,12 @@ impl App {
             self.last_frame = Some(now);
             self.moving = self.motion.advance(dt);
         }
-        if self.paint(scene).is_err() {
+        if self.paint(self.active, scene).is_err() {
             self.device_at = Some(now_ms());
             return;
+        }
+        for (i, screen) in self.screens.iter_mut().enumerate() {
+            screen.owed = i != self.active && (screen.owed || others_change || !self.moving);
         }
         self.second_at = self.next_second(now_ms());
         if !self.moving && self.last_frame.take().is_some() {
@@ -1353,19 +1494,42 @@ impl App {
         }
     }
 
-    fn paint(&self, scene: Scene) -> Result<()> {
+    /// The picture of the other monitors. It costs nothing with one monitor.
+    fn draw_others(&mut self) {
+        let Some(scene) = self.scene.filter(|_| self.device_at.is_none()) else { return };
+        for i in 0..self.screens.len() {
+            let screen = &mut self.screens[i];
+            if i == self.active || !(screen.shown && screen.owed && screen.ready) {
+                continue;
+            }
+            (screen.owed, screen.ready) = (false, false);
+            if self.paint(i, scene).is_err() {
+                self.device_at = Some(now_ms());
+                return;
+            }
+        }
+    }
+
+    fn paint(&self, index: usize, scene: Scene) -> Result<()> {
         let (old, new) = self.motion.opacity();
+        let is_active = index == self.active;
+        let (shape, scenes) = if is_active || !self.others_rest() {
+            (self.motion.shape(), [(self.old_scene, old), (scene, new)])
+        } else {
+            let rest = self.rest_scene();
+            (shape(rest, &self.cfg, MediaFacts::default()), [(rest, 0.0), (rest, 1.0)])
+        };
         let frame = Frame {
             cfg: &self.cfg,
-            shape: self.motion.shape(),
-            scenes: [(self.old_scene, old), (scene, new)],
-            hover: self.hover,
-            pressed: self.pressed,
-            under_pointer: self.is_inside(),
-            hairline: 1.0 / self.place.scale,
+            shape,
+            scenes,
+            hover: self.hover.filter(|_| is_active),
+            pressed: self.pressed.filter(|_| is_active),
+            under_pointer: is_active && self.is_inside(),
+            hairline: 1.0 / self.screens[index].place.scale,
             now: now_ms(),
         };
         let Some(renderer) = &self.renderer else { return Ok(()) };
-        renderer.frame(|| self.view.draw(&frame, &self.model, &self.palette))
+        renderer.frame(index, || self.view.draw(&frame, &self.model, &self.palette))
     }
 }

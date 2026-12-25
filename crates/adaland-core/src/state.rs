@@ -142,6 +142,8 @@ pub enum Event {
     VolumeKey,
     VolumeChanged,
     Fullscreen(bool),
+    /// The pointer went to the island of another monitor. An open panel stays behind.
+    OtherMonitor,
     ToggleHidden,
     ConfigChanged,
     Tick,
@@ -302,6 +304,16 @@ impl Island {
                 self.fullscreen = on;
                 self.visibility_changed(now, cfg);
             }
+            Event::OtherMonitor => {
+                self.inside = false;
+                self.open_at = None;
+                if matches!(self.state, State::Expanded | State::Drop) {
+                    self.dragging = false;
+                    self.close_at = None;
+                    self.state = resting(cfg);
+                    self.show_waiting(now, cfg);
+                }
+            }
             Event::ToggleHidden => {
                 self.user_hidden = !self.user_hidden;
                 self.visibility_changed(now, cfg);
@@ -455,7 +467,8 @@ impl Island {
     }
 }
 
-fn resting(cfg: &Config) -> State {
+/// What the island shows when nothing happens.
+pub fn resting(cfg: &Config) -> State {
     if cfg.mode == Mode::ThinLine { State::ThinLine } else { State::Idle }
 }
 
@@ -859,6 +872,22 @@ mod tests {
         i.handle(Event::Pointer(false), 2000, &cfg);
         i.handle(Event::Tick, 2040, &cfg);
         assert_eq!(i.state(), State::ThinLine, "the user saw it on the panel");
+    }
+
+    #[test]
+    fn another_monitor_closes_the_panel_only() {
+        let (mut i, cfg) = opened_at_40();
+        i.handle(Event::Flash(Flash::Timer), 50, &cfg);
+        i.handle(Event::OtherMonitor, 60, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Timer), "the end of the timer waited for this");
+        i.handle(Event::OtherMonitor, 70, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Timer));
+        i.handle(Event::Pointer(true), 80, &cfg);
+        i.handle(Event::Tick, 1000, &cfg);
+        assert_eq!(i.state(), State::Expanded, "it opens where the pointer is now");
+        i.handle(Event::ToggleHidden, 1100, &cfg);
+        i.handle(Event::OtherMonitor, 1200, &cfg);
+        assert_eq!(i.state(), State::Hidden);
     }
 
     #[test]

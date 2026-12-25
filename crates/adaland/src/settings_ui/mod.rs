@@ -276,12 +276,14 @@ impl Ui {
             focus: self.by_keys.then_some(self.focus),
             alert: self.alert,
         };
-        unsafe { WaitForSingleObject(self.renderer.frame_handle(), 100) };
+        if let Some(frame) = self.renderer.frame_handle(0) {
+            unsafe { WaitForSingleObject(frame, 100) };
+        }
         let draw = || {
             self.view.draw(&page, &self.palette);
             Ok(())
         };
-        if self.renderer.frame(draw).is_err() {
+        if self.renderer.frame(0, draw).is_err() {
             // The display driver restarted. The next try gets a new device.
             let _ = self.new_device();
         }
@@ -397,7 +399,7 @@ impl Ui {
                 self.scale = unsafe { GetDpiForWindow(self.hwnd) } as f32 / 96.0;
                 let (w, h) = (r.right - r.left, r.bottom - r.top);
                 let _ = unsafe { SetWindowPos(self.hwnd, None, r.left, r.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE) };
-                if self.renderer.resize(surface(self.scale)).is_err() {
+                if self.renderer.resize(0, surface(self.scale)).is_err() {
                     let _ = self.new_device();
                 }
                 self.load_icons();

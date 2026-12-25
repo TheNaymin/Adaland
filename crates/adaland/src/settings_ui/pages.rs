@@ -179,8 +179,12 @@ fn look(cfg: &Config, extra: &Extra) -> Vec<Item> {
         (t("Where I work", "Çalıştığım"), "pointer", MonitorChoice::Pointer),
     ]);
     if let Control::Choice { options, selected, .. } = &mut monitor.control
-        && extra.monitors > 1
+        && (extra.monitors > 1 || cfg.monitor == MonitorChoice::All)
     {
+        if cfg.monitor == MonitorChoice::All {
+            *selected = Some(options.len());
+        }
+        options.push((t("All", "Tümü").to_string(), Setting::Text("all".into())));
         for n in 1..=extra.monitors.min(9) as u32 {
             if cfg.monitor == MonitorChoice::Number(n as u8) {
                 *selected = Some(options.len());
@@ -434,6 +438,6 @@ mod tests {
             });
             found.unwrap()
         };
-        assert_eq!((selected("accent"), selected("monitor"), selected("theme")), (Some(3), Some(3), Some(0)));
+        assert_eq!((selected("accent"), selected("monitor"), selected("theme")), (Some(3), Some(4), Some(0)));
     }
 }

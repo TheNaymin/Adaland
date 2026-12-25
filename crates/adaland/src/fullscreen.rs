@@ -16,20 +16,21 @@ const SHELL_CLASSES: [&str; 6] =
 
 pub struct Watch {
     hwnd: HWND,
-    hook: HWINEVENTHOOK,
+    /// One window listens for all monitors.
+    hook: Option<HWINEVENTHOOK>,
     /// The app that filled the screen last. It can stay there while the user
     /// works on another monitor.
     covering: Option<HWND>,
 }
 
 impl Watch {
-    pub fn new(hwnd: HWND) -> Self {
+    pub fn new(hwnd: HWND, listens: bool) -> Self {
         unsafe {
             // An app bar that reserves no space: only to get the notification.
             SHAppBarMessage(ABM_NEW, &mut bar(hwnd));
             let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
             let event = EVENT_SYSTEM_FOREGROUND;
-            let hook = SetWinEventHook(event, event, None, Some(on_foreground), 0, 0, flags);
+            let hook = listens.then(|| SetWinEventHook(event, event, None, Some(on_foreground), 0, 0, flags));
             Self { hwnd, hook, covering: None }
         }
     }
@@ -47,7 +48,9 @@ impl Watch {
 impl Drop for Watch {
     fn drop(&mut self) {
         unsafe {
-            let _ = UnhookWinEvent(self.hook);
+            if let Some(hook) = self.hook {
+                let _ = UnhookWinEvent(hook);
+            }
             SHAppBarMessage(ABM_REMOVE, &mut bar(self.hwnd));
         }
     }

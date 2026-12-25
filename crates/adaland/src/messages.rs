@@ -22,6 +22,8 @@ use crate::store::Files;
 pub const WM_WAKE: u32 = WM_APP;
 
 pub enum Msg {
+    /// The pointer messages after this one come from another window of ours.
+    PointerOn(isize),
     /// Client position in physical pixels.
     PointerMove(i32, i32),
     PointerLeave,
