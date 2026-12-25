@@ -118,7 +118,6 @@ pub struct Config {
     pub shelf: bool,
     pub shelf_keep: Keep,
     pub shelf_storage: Storage,
-    pub device_batteries: bool,
     pub quick_launch: Vec<String>,
 }
 
@@ -156,7 +155,6 @@ impl Default for Config {
             shelf: true,
             shelf_keep: Keep::Week,
             shelf_storage: Storage::Encrypted,
-            device_batteries: true,
             quick_launch: Vec::new(),
         }
     }
@@ -261,9 +259,6 @@ shelf = true
 # How long a dropped item stays: "1h", "24h", "7d", "30d" or "forever".
 shelf_keep = "7d"
 shelf_storage = "encrypted"
-
-# Show the battery of headphones and keyboards.
-device_batteries = true
 
 # Quick launch: up to 3 paths.
 # Write Windows paths in single quotes. Double quotes treat \ as an escape character.
@@ -657,7 +652,8 @@ fn apply(cfg: &mut Config, key: &str, v: &Value, notes: &mut Vec<String>) -> Res
         "shelf" => cfg.shelf = bool_of(v)?,
         "shelf_keep" => cfg.shelf_keep = choice(v, &KEEP)?,
         "shelf_storage" => cfg.shelf_storage = storage_of(v)?,
-        "device_batteries" => cfg.device_batteries = bool_of(v)?,
+        // In the default file of 1.0.0, but it never did anything.
+        "device_batteries" => {}
         "quick_launch" => {
             let mut list = list_of(v)?;
             if list.len() > MAX_QUICK_LAUNCH {
@@ -983,7 +979,7 @@ mod tests {
                  clipboard_exclude = ['a.exe', '']\nshelf = false\nshelf_keep = 'forever'\nshelf_storage = 'memory'\ndevice_batteries = false";
         let (c, w) = one(t);
         assert_eq!(msgs(&w).len(), 1, "only the clamped number");
-        assert!(c.clipboard && !c.shelf && !c.device_batteries);
+        assert!(c.clipboard && !c.shelf);
         assert_eq!((c.clipboard_keep, c.shelf_keep), (Keep::Month, Keep::Forever));
         assert_eq!((c.clipboard_storage, c.shelf_storage), (Storage::Memory, Storage::Memory));
         assert_eq!((c.clipboard_max_items, c.clipboard_exclude), (500, vec!["a.exe".to_string()]));

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install the GNU toolchain
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component clippy
+          rustup default stable-x86_64-pc-windows-gnu
+
+      # build.rs needs windres. Without it the build passes but the exe has no icon or version.
+      - name: Put MinGW on the PATH
+        shell: pwsh
+        run: |
+          if (-not (Get-Command windres -ErrorAction SilentlyContinue)) {
+            $bin = 'C:\mingw64\bin', 'C:\msys64\mingw64\bin' | Where-Object { Test-Path "$_\windres.exe" } | Select-Object -First 1
+            if (-not $bin) { throw 'windres not found' }
+            Add-Content $env:GITHUB_PATH $bin
+          }
+
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked

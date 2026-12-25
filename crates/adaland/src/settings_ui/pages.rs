@@ -328,11 +328,17 @@ fn about() -> Vec<Item> {
         "This page writes only the line that you change. Your comments and all other lines stay.",
         "Bu sayfa yalnız değiştirdiğin satırı yazar. Yorumların ve diğer satırların yerinde kalır.",
     );
+    let offline = t(
+        "Adaland never goes online. \"New versions\" opens the web page in your browser.",
+        "Adaland internete bağlanmaz. \"Yeni sürümler\" web sayfasını tarayıcında açar.",
+    );
     let open = button(t("Open the file", "Dosyayı aç"), Command::OpenFile);
+    let releases = button(t("New versions", "Yeni sürümler"), Command::OpenReleases);
     vec![
-        Item::Row(row("", "Adaland", &version, Control::None)),
+        Item::Row(buttons("Adaland", &version, vec![releases])),
         Item::Row(buttons(t("Settings file", "Ayar dosyası"), &settings::path().display().to_string(), vec![open])),
         Item::Paragraph(note.into()),
+        Item::Paragraph(offline.into()),
     ]
 }
 
@@ -346,8 +352,8 @@ mod tests {
     #[test]
     fn the_app_accepts_every_value() {
         let extra = Extra { monitors: 3, ..Extra::default() };
-        // These have their own control, or wait for the battery row of step H.
-        let mut keys = vec!["hotkey", "quick_launch", "clipboard_exclude", "device_batteries"];
+        // These have their own control.
+        let mut keys = vec!["hotkey", "quick_launch", "clipboard_exclude"];
         for section in 0..sections().len() {
             for item in items(section, &Config::default(), &extra) {
                 let Item::Row(row) = item else { continue };

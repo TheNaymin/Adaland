@@ -56,6 +56,7 @@ Settings live in a plain file: `%USERPROFILE%\.config\adaland\config.toml`. You 
 - You can exclude chosen programs.
 - With "When Adaland ends: Forget", nobody can read the records after the app ends.
 - Adaland has no network access.
+- After a crash, `crash.log` in the settings folder records only the time, the version and the source line. It holds no user data. Adaland sends it nowhere.
 
 ## Install
 
@@ -79,6 +80,17 @@ cargo test
 cargo run -p adaland -- --settings
 ```
 
+### Uninstall
+
+The uninstaller keeps your settings and encrypted records on purpose. They are in `%USERPROFILE%\.config\adaland` (settings, `store`, `crash.log`).
+
+To delete everything:
+
+1. Use "Delete all" in the settings.
+2. Delete the folder.
+
+Portable: turn off "Start with Windows", then delete the program folder.
+
 ## Technical notes
 
 - Language: Rust 2024.
@@ -95,7 +107,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-- Version: 1.0.0.
+- Version: 1.0.1.
 - Windows 11 only.
 
 ## License
