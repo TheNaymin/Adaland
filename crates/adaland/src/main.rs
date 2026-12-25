@@ -9,6 +9,7 @@ mod crash;
 mod crypto;
 #[cfg(debug_assertions)]
 mod demo;
+mod downloads;
 mod draw;
 mod drives;
 mod fullscreen;

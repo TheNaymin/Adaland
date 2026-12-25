@@ -32,6 +32,7 @@ Ana hedef düşük kaynak kullanımıdır. Release sürümde ölçülen değerle
 | Mikrofon | Bir kısayol onu bütün programlarda sessize alır. Kısayolu seçene kadar kapalıdır |
 | USB sÃ¼rÃ¼cÃ¼ler | SÃ¼rÃ¼cÃ¼ hazÄ±r olunca bildirir, tepsi menÃ¼sÃ¼nden Ã§Ä±karÄ±r. VarsayÄ±lan olarak kapalÄ± |
 | Ses karÄ±ÅŸtÄ±rÄ±cÄ± | Her program iÃ§in ses dÃ¼zeyi ve sessize alma, ses dÃ¼ÄŸmesinin altÄ±nda |
+| Ä°ndirmeler | Biten indirmeler bÄ±rakma rafÄ±na eklenir. VarsayÄ±lan olarak kapalÄ± |
 | Hızlı başlatma | 3 yuva |
 | Pano geçmişi | Metin, bağlantı ve resim. Varsayılan olarak kapalı |
 | Bırakma rafı | Dosya, metin, bağlantı veya resmi adaya bırak. Sonra dışarı sürükle |
@@ -125,7 +126,7 @@ Taşınabilir sürüm: "Windows ile başla" seçeneğini kapat, sonra program kl
 
 ## Durum
 
-- Sürüm: 1.5.0.
+- Sürüm: 1.6.0.
 - Yalnızca Windows 11.
 
 ## Lisans

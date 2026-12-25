@@ -33,6 +33,8 @@ static OWN_DRAG: AtomicBool = AtomicBool::new(false);
 /// Content of a drop, taken out before the other app ends the drag.
 pub enum Dropped {
     Files(Vec<String>),
+    /// Came by itself from the internet, so nothing here opens it, not even for a preview.
+    Download(String),
     Text(String),
     /// The file of a picture, in any format that Windows can read.
     Picture(Vec<u8>),
@@ -244,7 +246,8 @@ pub fn store(files: Arc<Files>, id: u32, dropped: Dropped) {
             return;
         }
         let record = match dropped {
-            Dropped::Files(paths) => store_paths(&files, id, &paths),
+            Dropped::Files(paths) => store_paths(&files, id, &paths, true),
+            Dropped::Download(path) => store_paths(&files, id, &[path], false),
             Dropped::Text(text) => store_text(&files, id, &text),
             Dropped::Picture(file) => images::to_png(file).ok().and_then(|png| store_png(&files, id, &png)),
         };
@@ -257,10 +260,11 @@ pub fn store(files: Arc<Files>, id: u32, dropped: Dropped) {
 }
 
 /// Only the paths: the files stay where they are.
-fn store_paths(files: &Files, id: u32, paths: &[String]) -> Option<Record> {
+fn store_paths(files: &Files, id: u32, paths: &[String], preview: bool) -> Option<Record> {
     let is_folder = std::path::Path::new(paths.first()?).is_dir();
     let summary = describe_files(paths, is_folder)?;
     if let [path] = paths
+        && preview
         && !is_folder
         && let Ok(preview) = images::preview_of_file(path)
     {

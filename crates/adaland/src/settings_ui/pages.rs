@@ -296,6 +296,8 @@ fn clipboard_and_shelf(cfg: &Config, extra: &Extra) -> Vec<Item> {
         let remove = button(t("Remove", "Kaldır"), Command::RemoveExcluded(i));
         all.push(Item::Row(buttons(program, "", vec![remove])));
     }
+    let downloads = t("Add finished downloads", "Biten indirmeleri ekle");
+    let downloads_note = t("From the Downloads folder. No file is opened", "İndirilenler klasöründen. Hiçbir dosya açılmaz");
     let path = t("Keeps the place of a file, not the file", "Dosyanın kendisini değil, yerini tutar");
     let privacy = t(
         "Records are encrypted on the disk. Your Windows account protects the key. Somebody who gets the disk, or \
@@ -308,6 +310,7 @@ fn clipboard_and_shelf(cfg: &Config, extra: &Extra) -> Vec<Item> {
         switch("shelf", t("Drop shelf", "Bırakma rafı"), path, cfg.shelf),
         Item::Row(choice("shelf_keep", keep, pinned, cfg.shelf_keep, times(true))),
         Item::Row(storage("shelf_storage", cfg.shelf_storage)),
+        switch("shelf_downloads", downloads, downloads_note, cfg.shelf_downloads),
         Item::Heading(t("Privacy", "Gizlilik").into()),
         Item::Paragraph(privacy.into()),
         Item::Row(erase(extra)),

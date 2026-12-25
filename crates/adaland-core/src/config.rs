@@ -125,6 +125,8 @@ pub struct Config {
     pub shelf: bool,
     pub shelf_keep: Keep,
     pub shelf_storage: Storage,
+    /// Needs `shelf` too.
+    pub shelf_downloads: bool,
     pub quick_launch: Vec<String>,
 }
 
@@ -167,6 +169,7 @@ impl Default for Config {
             shelf: true,
             shelf_keep: Keep::Week,
             shelf_storage: Storage::Encrypted,
+            shelf_downloads: false,
             quick_launch: Vec::new(),
         }
     }
@@ -287,6 +290,9 @@ shelf = true
 # How long a dropped item stays: "1h", "24h", "7d", "30d" or "forever".
 shelf_keep = "7d"
 shelf_storage = "encrypted"
+
+# Put finished downloads of your browser on the shelf. Watches only your Downloads folder.
+shelf_downloads = false
 
 # Quick launch: up to 3 paths.
 # Write Windows paths in single quotes. Double quotes treat \ as an escape character.
@@ -686,6 +692,7 @@ fn apply(cfg: &mut Config, key: &str, v: &Value, notes: &mut Vec<String>) -> Res
         "clipboard_exclude" => cfg.clipboard_exclude = list_of(v)?,
         "shelf" => cfg.shelf = bool_of(v)?,
         "shelf_keep" => cfg.shelf_keep = choice(v, &KEEP)?,
+        "shelf_downloads" => cfg.shelf_downloads = bool_of(v)?,
         "shelf_storage" => cfg.shelf_storage = storage_of(v)?,
         // In the default file of 1.0.0, but it never did anything.
         "device_batteries" => {}
