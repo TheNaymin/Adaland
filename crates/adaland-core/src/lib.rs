@@ -6,6 +6,7 @@ pub mod clip;
 pub mod config;
 pub mod config_edit;
 pub mod device;
+pub mod drives;
 pub mod form;
 pub mod layout;
 pub mod media;

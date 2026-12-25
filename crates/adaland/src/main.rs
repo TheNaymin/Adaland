@@ -10,6 +10,7 @@ mod crypto;
 #[cfg(debug_assertions)]
 mod demo;
 mod draw;
+mod drives;
 mod fullscreen;
 mod headset;
 mod images;

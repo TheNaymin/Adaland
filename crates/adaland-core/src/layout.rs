@@ -422,11 +422,12 @@ pub fn hit(scene: Scene, facts: Facts, x: f32, y: f32) -> Option<Hit> {
 mod tests {
     use super::*;
 
-    const FLASHES: [Flash; 9] = [
+    const FLASHES: [Flash; 10] = [
         Flash::Media,
         Flash::Power,
         Flash::Device,
         Flash::LowBattery,
+        Flash::Drive,
         Flash::Message,
         Flash::Timer,
         Flash::Mic,

@@ -30,6 +30,7 @@ The main goal is low resource use. Measured values in the release build:
 | Timer | Timer, stopwatch and pomodoro |
 | Keep awake | A button and a tray entry keep the screen on |
 | Microphone | A shortcut mutes it in every program. Off until you set the shortcut |
+| USB drives | A message when a drive is ready, eject in the tray menu. Off by default |
 | Quick launch | 3 slots |
 | Clipboard history | Text, links and pictures. Off by default |
 | Drop shelf | Drop files, text, links or pictures on the island. Drag them out later |
@@ -123,7 +124,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-- Version: 1.3.0.
+- Version: 1.4.0.
 - Windows 11 only.
 
 ## License

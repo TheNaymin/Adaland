@@ -2,6 +2,7 @@
 
 use adaland_core::cards::{Age, Filter, Pager};
 use adaland_core::clip::{FOLDER, MANY_FILES};
+use adaland_core::drives::UsbDisk;
 use adaland_core::layout::{CardFacts, Facts, MediaFacts, SLOTS};
 use adaland_core::media::Timeline;
 use adaland_core::power::PowerWatch;
@@ -147,6 +148,8 @@ pub struct Model {
     pub brightness: u8,
     /// Last headphone that was connected or removed.
     pub headset: Option<Headset>,
+    /// Name and letters of the drive in the message, and whether it is out.
+    pub drive: Option<(UsbDisk, bool)>,
     /// Line from another program. Only here, never on the disk.
     pub message: Option<String>,
     pub cards: Cards,
@@ -171,6 +174,7 @@ impl Model {
             power: PowerWatch::default(),
             brightness: 0,
             headset: None,
+            drive: None,
             message: None,
             cards: Cards {
                 pager: Pager::new(Filter::Shelf),
