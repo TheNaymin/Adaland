@@ -56,6 +56,7 @@ Ayarlar düz bir dosyada durur: `%USERPROFILE%\.config\adaland\config.toml`. Dos
 - Bazı programlar dışarıda bırakılabilir.
 - "Ada kapanınca: Unut" seçilirse kayıtlar uygulama kapanınca okunamaz olur.
 - Adaland ağa hiç bağlanmaz.
+- Çökme olursa ayar klasöründeki `crash.log` yalnız zamanı, sürümü ve kaynak satırını yazar. Kullanıcı verisi yazılmaz. Dosya hiçbir yere gönderilmez.
 
 ## Kurulum
 
@@ -79,6 +80,17 @@ cargo test
 cargo run -p adaland -- --settings
 ```
 
+### Kaldırma
+
+Kaldırma, ayarları ve şifreli kayıtları bilerek bırakır. Yerleri `%USERPROFILE%\.config\adaland` klasörüdür (ayarlar, `store`, `crash.log`).
+
+Hepsini silmek için:
+
+1. Ayarlardan "Tümünü sil" düğmesini kullan.
+2. Klasörü sil.
+
+Taşınabilir sürüm: "Windows ile başla" seçeneğini kapat, sonra program klasörünü sil.
+
 ## Teknik bilgi
 
 - Dil: Rust 2024.
@@ -95,7 +107,7 @@ cargo run -p adaland -- --settings
 
 ## Durum
 
-- Sürüm: 1.0.0.
+- Sürüm: 1.0.1.
 - Yalnızca Windows 11.
 
 ## Lisans

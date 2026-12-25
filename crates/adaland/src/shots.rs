@@ -137,9 +137,12 @@ pub fn run(folder: &str) -> Result<()> {
     crate::settings_ui::shots(folder)?;
     let (ctx, target) = canvas(w, h)?;
     let mut model = model();
-    for (theme, theme_name) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
+    // The contrast theme "Night sky" of Windows 11.
+    let contrast = theme::high_contrast(0x000000, 0xFFFFFF, 0xD6B4FD, 0x2B2B2B);
+    for (theme, theme_name) in [(Theme::Dark, "dark"), (Theme::Light, "light"), (Theme::Dark, "contrast")] {
         // The default file: the settings of the user must not change the pictures.
         let cfg = Config { theme, accent: Some([0x60, 0xCD, 0xFF]), ..Config::default() };
+        let palette = if theme_name == "contrast" { contrast } else { theme::palette(&cfg) };
         let mut view = View::new(&ctx)?;
         view.set_card_image(2, Some(&picture()));
         let shot = |name: &str, scene: Scene, hover: Option<Hit>, model: &Model| -> Result<()> {
@@ -153,7 +156,7 @@ pub fn run(folder: &str) -> Result<()> {
                 now: 0,
             };
             unsafe { ctx.BeginDraw() };
-            view.draw(&frame, model, &theme::palette(&cfg))?;
+            view.draw(&frame, model, &palette)?;
             unsafe { ctx.EndDraw(None, None)? };
             save(&ctx, &target, &folder.join(format!("{name}-{theme_name}.png")))
         };

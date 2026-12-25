@@ -23,6 +23,7 @@ pub enum Command {
     AddExcluded,
     RemoveExcluded(usize),
     OpenFile,
+    OpenReleases,
     AskErase,
     Erase,
     KeepRecords,

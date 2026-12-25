@@ -6,9 +6,26 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-25
+
+### Added
+
+- Windows contrast themes: the island and the settings page use the colours of the theme.
+- "New versions" on the About page opens the releases page in the browser. Adaland itself still never goes online.
+- `crash.log` in the settings folder: time, version and source line of a crash. It never contains user data.
+
 ### Changed
 
 - English is now the default README. The Turkish README moved to `README.tr.md`.
+- The README tells what stays on the PC after an uninstall.
+
+### Removed
+
+- The setting `device_batteries`. It never did anything. Files that still have it work without a warning.
+
+### Fixed
+
+- The program file no longer contains folder names of the PC that built it.
 
 ## [1.0.0] - 2026-12-21
 
@@ -29,5 +46,6 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/TheNaymin/Adaland/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/TheNaymin/Adaland/releases/tag/v1.0.0

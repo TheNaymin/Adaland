@@ -7,13 +7,42 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-cargo build --release
-if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
+$dist = Join-Path $root 'dist'
+New-Item -ItemType Directory -Force $dist | Out-Null
+# SHA256SUMS lists every file in dist: remove the files of older releases.
+Get-ChildItem $dist -File |
+    Where-Object { $_.Name -like 'Adaland-*-portable.zip' -or $_.Name -like 'Adaland-Setup-*.exe' -or $_.Name -eq 'SHA256SUMS.txt' } |
+    Remove-Item -Force
+
+# Keep the paths of the build machine out of the exe. The 0x1f separator allows spaces in paths.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+$oldFlags = $env:CARGO_ENCODED_RUSTFLAGS
+$flags = @()
+if ($oldFlags) { $flags = $oldFlags -split [char]0x1f }
+elseif ($env:RUSTFLAGS) { $flags = -split $env:RUSTFLAGS }
+$flags += "--remap-path-prefix=$cargoHome=/cargo", "--remap-path-prefix=$root=/adaland"
+try {
+    $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1f
+    cargo build --release
+    if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
+} finally {
+    $env:CARGO_ENCODED_RUSTFLAGS = $oldFlags
+}
 $exe = Join-Path $root 'target\release\adaland.exe'
 if ((Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw 'adaland.exe has no version resource: is windres on the PATH?' }
 
-$dist = Join-Path $root 'dist'
-New-Item -ItemType Directory -Force $dist | Out-Null
+# Fail if the user folder is still in the exe. UTF-16 text can start at an odd offset.
+$bytes = [IO.File]::ReadAllBytes($exe)
+$texts = @(
+    [Text.Encoding]::UTF8.GetString($bytes),
+    [Text.Encoding]::Unicode.GetString($bytes),
+    [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)
+)
+foreach ($needle in $env:USERPROFILE, "Users\$env:USERNAME") {
+    foreach ($text in $texts) {
+        if ($text.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw 'adaland.exe contains the path of the user folder' }
+    }
+}
 
 # Portable: the mark file keeps settings and records in .\data next to the program.
 $stage = Join-Path $root "target\package\Adaland-$version"

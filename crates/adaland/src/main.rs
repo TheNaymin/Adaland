@@ -4,6 +4,7 @@ mod app;
 mod audio;
 mod clipboard;
 mod clock;
+mod crash;
 mod crypto;
 #[cfg(debug_assertions)]
 mod demo;
@@ -66,6 +67,11 @@ fn run() -> Result<()> {
 }
 
 fn main() {
+    crash::install();
+    #[cfg(debug_assertions)]
+    if std::env::args().any(|a| a == "--crash") {
+        panic!("secret text that must not reach the file");
+    }
     if let Err(e) = run() {
         unsafe { MessageBoxW(None, &HSTRING::from(e.to_string()), w!("Adaland"), MB_ICONERROR) };
         std::process::exit(1);

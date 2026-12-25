@@ -2,7 +2,10 @@
 
 use adaland_core::config::{Config, Theme};
 use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
+use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Registry::*;
+use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+use windows::Win32::UI::WindowsAndMessaging::{SPI_GETHIGHCONTRAST, SystemParametersInfoW};
 use windows::core::{PCWSTR, w};
 
 const PERSONALIZE: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
@@ -42,6 +45,12 @@ pub fn mix(a: D2D1_COLOR_F, b: D2D1_COLOR_F, t: f32) -> D2D1_COLOR_F {
 }
 
 pub fn palette(cfg: &Config) -> Palette {
+    if high_contrast_is_on() {
+        // The user needs these colours, so they win over the theme and the accent.
+        let [window, text, highlight, on_highlight] =
+            [COLOR_WINDOW, COLOR_WINDOWTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT].map(system_color);
+        return high_contrast(window, text, highlight, on_highlight);
+    }
     let dark = match cfg.theme {
         Theme::Dark => true,
         Theme::Light => false,
@@ -81,6 +90,37 @@ pub fn palette(cfg: &Config) -> Palette {
             card: rgba(0x000000, 0.04),
         }
     }
+}
+
+/// Only the four colours of the Windows contrast theme. Nothing is faint except the
+/// ground of a control, and that one never carries the meaning alone.
+pub fn high_contrast(window: u32, text: u32, highlight: u32, on_highlight: u32) -> Palette {
+    Palette {
+        surface: rgba(window, 1.0),
+        border: rgba(text, 1.0),
+        line: rgba(text, 1.0),
+        text: rgba(text, 1.0),
+        dim: rgba(text, 1.0),
+        hover: rgba(highlight, 0.40),
+        track: rgba(text, 0.45),
+        accent: rgba(highlight, 1.0),
+        on_accent: rgba(on_highlight, 1.0),
+        danger: rgba(text, 1.0),
+        card: rgba(text, 0.12),
+    }
+}
+
+fn high_contrast_is_on() -> bool {
+    let mut state = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
+    let out = Some(&mut state as *mut HIGHCONTRASTW as *mut _);
+    let read = unsafe { SystemParametersInfoW(SPI_GETHIGHCONTRAST, state.cbSize, out, Default::default()) };
+    read.is_ok() && state.dwFlags.contains(HCF_HIGHCONTRASTON)
+}
+
+/// Windows has blue in the high byte.
+fn system_color(index: SYS_COLOR_INDEX) -> u32 {
+    let c = unsafe { GetSysColor(index) };
+    (c & 0xFF) << 16 | c & 0xFF00 | c >> 16 & 0xFF
 }
 
 /// Black or white, whichever is easier to read on `rgb`.

@@ -93,7 +93,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
         WM_SYSKEYUP | WM_SYSCHAR if RECORDING.get() => {}
         WM_KEYUP => push(Event::KeyUp),
         WM_DPICHANGED => push(Event::Dpi(unsafe { *(lp.0 as *const RECT) })),
-        WM_SETTINGCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Event::Theme),
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Event::Theme),
         WM_SHOW => push(Event::Show(wp.0)),
         WM_DESTROY => unsafe { PostQuitMessage(0) },
         _ => return unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
@@ -535,6 +535,7 @@ impl Ui {
                 }
             }
             Command::OpenFile => launch::edit(&settings::path()),
+            Command::OpenReleases => launch::open(concat!(env!("CARGO_PKG_REPOSITORY"), "/releases")),
             Command::AskErase | Command::KeepRecords => {
                 self.extra.asking = command == Command::AskErase;
                 self.rebuild();

@@ -218,7 +218,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
         WM_MOUSEWHEEL => push(Msg::Wheel((wp.0 >> 16) as i16 as i32)),
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_DPICHANGED | WM_DISPLAYCHANGE => push(Msg::DisplayChanged),
-        WM_SETTINGCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Msg::SettingsChanged),
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Msg::SettingsChanged),
         WM_TIMECHANGE => push(Msg::TimeChanged),
         WM_CLIPBOARDUPDATE => push(Msg::ClipboardChanged),
         WM_POWERBROADCAST => {
