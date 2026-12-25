@@ -22,6 +22,7 @@ pub mod icon {
     pub const VOLUME: [&str; 4] = ["\u{E992}", "\u{E993}", "\u{E994}", "\u{E995}"];
     pub const MIC: &str = "\u{E720}";
     pub const MIC_OFF: &str = "\u{F781}";
+    pub const MESSAGE: &str = "\u{E8BD}";
     pub const MUSIC: &str = "\u{E8D6}";
     pub const APPS: &str = "\u{E71D}";
     pub const ADD: &str = "\u{E710}";

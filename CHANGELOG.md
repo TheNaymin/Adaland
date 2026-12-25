@@ -6,6 +6,12 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
+### Added
+
+- `adaland.exe --notify "text"` shows one line from your scripts on the island. Off by default (`external_messages`). The text is only shown: it is not stored, and nothing in it is opened or run.
+
 ## [1.1.0] - 2026-12-25
 
 ### Added
@@ -52,7 +58,8 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/TheNaymin/Adaland/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/TheNaymin/Adaland/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/TheNaymin/Adaland/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/TheNaymin/Adaland/releases/tag/v1.0.0

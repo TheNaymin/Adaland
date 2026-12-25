@@ -49,6 +49,20 @@ You can open the settings page in two ways:
 
 Settings live in a plain file: `%USERPROFILE%\.config\adaland\config.toml`. You can edit it by hand. A wrong value resets only its own key to the default.
 
+## Messages from scripts
+
+Turn on "Messages from your scripts" in the settings first. Then:
+
+```
+adaland.exe --notify "Build done"
+```
+
+- The island shows one line of up to 80 characters for 5 seconds. A hidden island shows it later.
+- Adaland does not store the text. It never opens or runs anything in it.
+- Every program in your Windows session can send a message. Other programs can also see a command line, so do not send secrets.
+- Exit codes: 0 taken, 1 no text, 2 Adaland does not run, 3 turned off, 4 no answer.
+- PowerShell does not wait for the exit code by itself: `(Start-Process adaland.exe '--notify "Build done"' -Wait -PassThru).ExitCode`
+
 ## Privacy
 
 - Clipboard and shelf records are encrypted on disk with AES-256-GCM.
@@ -108,7 +122,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-- Version: 1.1.0.
+- Version: 1.2.0.
 - Windows 11 only.
 
 ## License

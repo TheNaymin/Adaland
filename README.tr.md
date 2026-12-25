@@ -49,6 +49,20 @@ Ayarlar sayfasını iki yoldan açabilirsin:
 
 Ayarlar düz bir dosyada durur: `%USERPROFILE%\.config\adaland\config.toml`. Dosyayı elle düzenleyebilirsin. Yanlış bir değer yalnızca kendi anahtarını varsayılana döndürür.
 
+## Betiklerden ileti
+
+Önce ayarlarda "Betiklerinden gelen iletiler" seçeneğini aç. Sonra:
+
+```
+adaland.exe --notify "Derleme bitti"
+```
+
+- Ada en çok 80 karakterlik tek satırı 5 saniye gösterir. Ada gizliyse sonra gösterir.
+- Adaland metni saklamaz. İçindeki hiçbir şeyi açmaz veya çalıştırmaz.
+- Windows oturumundaki her program ileti gönderebilir. Diğer programlar komut satırını da görebilir; gizli bilgi gönderme.
+- Çıkış kodları: 0 alındı, 1 metin yok, 2 Adaland çalışmıyor, 3 kapalı, 4 yanıt yok.
+- PowerShell çıkış kodunu kendiliğinden beklemez: `(Start-Process adaland.exe '--notify "Derleme bitti"' -Wait -PassThru).ExitCode`
+
 ## Gizlilik
 
 - Pano ve raf kayıtları diskte şifrelidir. Şifreleme AES-256-GCM kullanır.
@@ -108,7 +122,7 @@ Taşınabilir sürüm: "Windows ile başla" seçeneğini kapat, sonra program kl
 
 ## Durum
 
-- Sürüm: 1.1.0.
+- Sürüm: 1.2.0.
 - Yalnızca Windows 11.
 
 ## Lisans
