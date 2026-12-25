@@ -20,6 +20,8 @@ pub enum Flash {
     Power,
     Device,
     LowBattery,
+    /// A USB drive came, or it can go.
+    Drive,
     /// A line from another program.
     Message,
     Timer,
@@ -36,7 +38,7 @@ impl Flash {
             Self::Power => 2500,
             Self::Media => 3600,
             Self::Device | Self::LowBattery => 3800,
-            Self::Message => 5000,
+            Self::Message | Self::Drive => 5000,
             Self::Timer => 8000,
         }
     }
@@ -45,7 +47,7 @@ impl Flash {
     fn rank(self) -> u8 {
         match self {
             Self::Media => 0,
-            Self::Power | Self::Device | Self::Message => 1,
+            Self::Power | Self::Device | Self::Drive | Self::Message => 1,
             Self::LowBattery => 2,
             Self::Timer => 3,
             Self::Mic | Self::Brightness | Self::Volume => 4,
@@ -58,8 +60,9 @@ impl Flash {
     }
 
     /// A level changes while the user looks elsewhere, so it ignores the pointer.
+    /// A drive waits for a click.
     fn opens_on_hover(self) -> bool {
-        !matches!(self, Self::Mic | Self::Brightness | Self::Volume)
+        !matches!(self, Self::Drive | Self::Mic | Self::Brightness | Self::Volume)
     }
 
     fn is_on(self, cfg: &Config) -> bool {
@@ -69,6 +72,7 @@ impl Flash {
             Self::Device => cfg.headphone_flash,
             Self::Brightness => cfg.brightness_flash,
             Self::Volume => cfg.volume_flash != VolumeFlash::Off,
+            Self::Drive => cfg.usb_drives,
             Self::Message => cfg.external_messages,
             Self::Mic => !cfg.mic_hotkey.is_empty(),
             Self::Timer => true,
@@ -560,6 +564,20 @@ mod tests {
         assert_eq!(i.state(), State::Flash(Flash::Message));
         i.handle(Event::Tick, 13030, &cfg);
         assert_eq!((i.state(), i.needs_message()), (State::ThinLine, false));
+    }
+
+    #[test]
+    fn a_drive_stays_under_the_pointer() {
+        let (mut i, mut cfg) = setup();
+        i.handle(Event::Flash(Flash::Drive), 0, &cfg);
+        assert_eq!(i.state(), State::ThinLine, "off by default");
+        cfg.usb_drives = true;
+        i.handle(Event::Flash(Flash::Drive), 0, &cfg);
+        i.handle(Event::Pointer(true), 100, &cfg);
+        i.handle(Event::Tick, 200, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Drive), "a click must reach it");
+        i.handle(Event::FlashGone(Flash::Drive), 300, &cfg);
+        assert_eq!(i.state(), State::ThinLine);
     }
 
     #[test]

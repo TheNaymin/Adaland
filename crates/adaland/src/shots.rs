@@ -5,6 +5,7 @@ use std::path::Path;
 
 use adaland_core::cards::{Age, Filter, Pager};
 use adaland_core::config::{Config, Theme};
+use adaland_core::drives::UsbDisk;
 use adaland_core::layout::{Hit, Scene, shape};
 use adaland_core::media::Timeline;
 use adaland_core::state::{Flash, Tab};
@@ -153,6 +154,7 @@ pub fn run(folder: &str) -> Result<()> {
                 scenes: [(scene, 0.0), (scene, 1.0)],
                 hover,
                 pressed: None,
+                under_pointer: name == "drive",
                 hairline: 1.0 / SCALE,
                 now: 0,
             };
@@ -178,6 +180,11 @@ pub fn run(folder: &str) -> Result<()> {
         shot("timer-break", Scene::Flash(Flash::Timer), None, &model)?;
         model.countdown.reset();
         (model.awake, model.pomodoro, model.mic_on) = (false, None, false);
+        let disk = |label: &str| UsbDisk { number: 1, letters: vec!['E', 'F'], label: label.into() };
+        for (name, label, out) in [("drive", "KINGSTON", false), ("drive-new", "", false), ("drive-out", "KINGSTON 64 GB", true)] {
+            model.drive = Some((disk(label), out));
+            shot(name, Scene::Flash(Flash::Drive), None, &model)?;
+        }
         for (name, text) in [("message", "Derleme bitti: 157 test geçti"), ("message-long", &"Uzun bir ileti ".repeat(6)[..80])] {
             model.message = Some(text.into());
             shot(name, Scene::Flash(Flash::Message), None, &model)?;

@@ -9,6 +9,7 @@ use adaland_core::cards::{Filter, Pager, age};
 use adaland_core::config::{Animation, Config, MonitorChoice, VolumeFlash, Warning};
 use adaland_core::config_edit::Setting;
 use adaland_core::device::DeviceWatch;
+use adaland_core::drives::{UsbDisk, letters};
 use adaland_core::layout::*;
 use adaland_core::media::TrackWatch;
 use adaland_core::power::{Notice, Reading};
@@ -25,6 +26,7 @@ use crate::audio::Audio;
 use crate::awake;
 use crate::clipboard::{self, Copied};
 use crate::clock::{self, now_ms, unix_ms};
+use crate::drives;
 use crate::fullscreen;
 use crate::headset;
 use crate::input::{self, HOTKEY_MIC, HOTKEY_TOGGLE, VolumeKey};
@@ -88,6 +90,8 @@ pub struct App {
     audio: Option<Audio>,
     tray: Tray,
     mic: Option<Mic>,
+    /// USB drives for the tray menu. Empty while that feature is off.
+    drives: Vec<UsbDisk>,
     /// These exist only while a setting needs them.
     power: Option<power::Watch>,
     media_keys: bool,
@@ -164,6 +168,7 @@ impl App {
             audio: Audio::new().ok(),
             tray: Tray::new(hwnd),
             mic: None,
+            drives: Vec::new(),
             power: None,
             media_keys: false,
             volume_keys: false,
@@ -323,6 +328,10 @@ impl App {
                         self.activate(hit);
                     }
                 } else if self.is_inside() {
+                    if let (Some(Scene::Flash(Flash::Drive)), Some((disk, false))) = (self.scene, &self.model.drive) {
+                        launch::open(&format!("{}:\\", disk.letters[0]));
+                        return self.send(Event::FlashGone(Flash::Drive));
+                    }
                     self.send(Event::Click);
                 }
             }
@@ -393,6 +402,11 @@ impl App {
                     self.copies_paused = !self.copies_paused;
                     self.listen_to_copies();
                 }
+                Some(Action::Eject(i)) => {
+                    if let Some(disk) = self.drives.get(i) {
+                        drives::eject(disk.clone());
+                    }
+                }
                 Some(Action::KeepAwake) => self.toggle_awake(),
                 Some(Action::ToggleHidden) => self.send(Event::ToggleHidden),
                 Some(Action::Settings) => launch::settings(0),
@@ -421,6 +435,23 @@ impl App {
                     self.dirty |= self.scene != Some(Scene::Line);
                 }
             }
+            Msg::VolumesChanged(letters, came) if self.cfg.usb_drives => drives::scan(if came { letters } else { 0 }),
+            Msg::VolumesChanged(..) => {}
+            Msg::Drives(disks, came) if self.cfg.usb_drives => {
+                let new = disks.iter().find(|d| letters(came).any(|l| d.letters.contains(&l))).cloned();
+                self.drives = disks;
+                if let Some((disk, false)) = &self.model.drive
+                    && !self.drives.contains(disk)
+                {
+                    self.send(Event::FlashGone(Flash::Drive));
+                }
+                if let Some(disk) = new {
+                    self.show_drive(disk, false);
+                }
+            }
+            Msg::Drives(..) => {}
+            Msg::Ejected(disk, true) => self.show_drive(disk, true),
+            Msg::Ejected(_, false) => self.tray.notify(strings().not_ejected, strings().not_ejected_hint),
             Msg::Notify(text) => {
                 self.model.message = Some(text);
                 self.dirty = true;
@@ -686,6 +717,12 @@ impl App {
         self.send(Event::VolumeChanged);
     }
 
+    fn show_drive(&mut self, disk: UsbDisk, out: bool) {
+        self.model.drive = Some((disk, out));
+        self.dirty = true;
+        self.send(Event::Flash(Flash::Drive));
+    }
+
     fn read_mic(&mut self) {
         let muted = self.mic.as_ref().and_then(Mic::muted);
         self.dirty |= muted != self.model.mic_muted && self.scene != Some(Scene::Line);
@@ -757,7 +794,7 @@ impl App {
 
     fn tray_menu(&self) -> Option<Action> {
         let paused = self.clipboard.is_some().then_some(self.copies_paused);
-        self.tray.menu(self.island.user_hidden(), self.model.awake, paused)
+        self.tray.menu(self.island.user_hidden(), self.model.awake, paused, &self.drives)
     }
 
     fn toggle_awake(&mut self) {
@@ -1024,6 +1061,7 @@ impl App {
             let lengths = |c: &Config| (c.timer_minutes, c.pomodoro_minutes, c.pomodoro_break_minutes);
             lengths(a) == lengths(b)
         }));
+        let drives_changed = changed(|a, b| a.usb_drives == b.usb_drives);
         let launch_changed = changed(|a, b| a.quick_launch == b.quick_launch);
         if power_changed {
             self.power = None;
@@ -1054,6 +1092,12 @@ impl App {
         }
         self.apply_cards_config();
         settings::set_autostart(self.cfg.autostart);
+        if !self.cfg.usb_drives {
+            self.drives.clear();
+            self.send(Event::FlashGone(Flash::Drive));
+        } else if drives_changed {
+            drives::scan(0);
+        }
         notify::accept(self.cfg.external_messages);
         if !self.cfg.external_messages {
             self.send(Event::FlashGone(Flash::Message));
@@ -1259,6 +1303,7 @@ impl App {
             scenes: [(self.old_scene, old), (scene, new)],
             hover: self.hover,
             pressed: self.pressed,
+            under_pointer: self.is_inside(),
             hairline: 1.0 / self.place.scale,
             now: now_ms(),
         };

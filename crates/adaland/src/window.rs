@@ -17,7 +17,7 @@ use windows::core::{BOOL, Result, w};
 
 use crate::input::{HOTKEY_MIC, HOTKEY_TOGGLE, VolumeKey};
 use crate::messages::{Msg, WM_WAKE, push};
-use crate::{notify, power};
+use crate::{drives, notify, power};
 use crate::render::Surface;
 
 pub const WM_TRAY: u32 = WM_WAKE + 1;
@@ -249,6 +249,12 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             _ => {}
         },
         WM_SHELL_BAR if wp.0 as u32 == ABN_FULLSCREENAPP => push(Msg::ForegroundChanged),
+        WM_DEVICECHANGE => {
+            if let Some((letters, came)) = drives::change(wp, lp) {
+                push(Msg::VolumesChanged(letters, came));
+            }
+            return LRESULT(1);
+        }
         WM_COPYDATA => return notify::received(lp),
         WM_ERASE => push(Msg::EraseRecords),
         // The tray icon goes first, then the window.

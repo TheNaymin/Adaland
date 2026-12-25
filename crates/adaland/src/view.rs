@@ -23,6 +23,8 @@ pub struct Frame<'a> {
     pub scenes: [(Scene, f32); 2],
     pub hover: Option<Hit>,
     pub pressed: Option<Hit>,
+    /// The pointer is on the island.
+    pub under_pointer: bool,
     /// Thickness of one physical pixel.
     pub hairline: f32,
     pub now: u64,
@@ -154,6 +156,15 @@ impl Painter<'_> {
                     Some(_) => strings().break_time,
                 };
                 self.notice(icon::TIMER, text, "");
+            }
+            Scene::Flash(Flash::Drive) => {
+                let Some((disk, out)) = &self.model.drive else { return };
+                let name = if disk.label.is_empty() { strings().usb_drive } else { &disk.label };
+                let (glyph, detail) = if *out { (icon::DONE, strings().can_remove.into()) } else { (icon::USB, disk.places()) };
+                if self.f.under_pointer && !out {
+                    self.fill(self.at(Rect::new(4.0, 4.0, 292.0, 36.0)), 12.0, self.colors.hover);
+                }
+                self.notice(glyph, name, &detail);
             }
             Scene::Flash(Flash::Message) => {
                 let Some(message) = &self.model.message else { return };

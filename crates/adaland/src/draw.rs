@@ -25,6 +25,7 @@ pub mod icon {
     pub const MESSAGE: &str = "\u{E8BD}";
     pub const AWAKE: &str = "\u{EC32}";
     pub const POMODORO: &str = "\u{E8EE}";
+    pub const USB: &str = "\u{E88E}";
     pub const MUSIC: &str = "\u{E8D6}";
     pub const APPS: &str = "\u{E71D}";
     pub const ADD: &str = "\u{E710}";

@@ -6,6 +6,12 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-25
+
+### Added
+
+- USB drives (`usb_drives`, off by default): the island tells when a drive is ready. A click on the message opens it. The tray menu ejects it, and the island tells when you can remove it. Adaland never opens a drive by itself and never forces an eject.
+
 ## [1.3.0] - 2026-12-25
 
 ### Added
@@ -65,7 +71,8 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/TheNaymin/Adaland/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TheNaymin/Adaland/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/TheNaymin/Adaland/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/TheNaymin/Adaland/compare/v1.0.1...v1.1.0

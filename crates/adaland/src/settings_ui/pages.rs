@@ -338,7 +338,12 @@ fn erase(extra: &Extra) -> Row {
 
 fn devices(cfg: &Config) -> Vec<Item> {
     let title = t("Tell when headphones connect", "Kulaklık bağlanınca bildir");
-    vec![switch("headphone_flash", title, "", cfg.headphone_flash)]
+    let usb = t("Tell when a USB drive is ready", "USB sürücü hazır olunca bildir");
+    let usb_note = t("A click opens it. Eject it from the tray menu", "Tıklayınca açılır. Çıkarmak için tepsi menüsünü kullan");
+    vec![
+        switch("headphone_flash", title, "", cfg.headphone_flash),
+        switch("usb_drives", usb, usb_note, cfg.usb_drives),
+    ]
 }
 
 fn about() -> Vec<Item> {

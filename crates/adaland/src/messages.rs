@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 
+use adaland_core::drives::UsbDisk;
 use adaland_core::power::Reading;
 use adaland_core::store::{Origin, Record};
 
@@ -56,6 +57,11 @@ pub enum Msg {
     MicKey,
     MicChanged,
     MicDeviceChanged,
+    /// Volumes with these letters came (`true`) or went.
+    VolumesChanged(u32, bool),
+    /// USB drives of now, and the letters that are new.
+    Drives(Vec<UsbDisk>, u32),
+    Ejected(UsbDisk, bool),
     /// A clean line from another program.
     Notify(String),
     /// Any sound endpoint: id, and whether it can play now.

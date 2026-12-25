@@ -1,6 +1,7 @@
 //! Tray icon, its menu, and the global hotkeys.
 
 use adaland_core::config::{Hotkey, parse_hotkey};
+use adaland_core::drives::UsbDisk;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -16,6 +17,8 @@ const ICON_ID: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Action {
+    /// Place in the list of drives.
+    Eject(usize),
     ToggleHidden,
     PauseClipboard,
     KeepAwake,
@@ -70,16 +73,20 @@ impl Tray {
 
     /// Blocks until the user selects an entry or closes the menu.
     /// `paused` is `None` while there is no clipboard history.
-    pub fn menu(&self, hidden: bool, awake: bool, paused: Option<bool>) -> Option<Action> {
+    pub fn menu(&self, hidden: bool, awake: bool, paused: Option<bool>, drives: &[UsbDisk]) -> Option<Action> {
         let s = strings();
-        let mut entries = vec![(Action::ToggleHidden, if hidden { s.show } else { s.hide })];
-        entries.extend(paused.map(|_| (Action::PauseClipboard, s.pause_clipboard)));
-        entries.push((Action::KeepAwake, s.keep_awake));
-        entries.extend([(Action::Settings, s.settings), (Action::SettingsFile, s.settings_file), (Action::Quit, s.quit)]);
+        let eject = |disk: &UsbDisk| format!("{} {} ({})", s.eject, if disk.label.is_empty() { s.usb_drive } else { &disk.label }, disk.places());
+        let mut entries: Vec<_> = drives.iter().enumerate().map(|(i, d)| (Action::Eject(i), eject(d))).collect();
+        entries.push((Action::ToggleHidden, if hidden { s.show } else { s.hide }.into()));
+        entries.extend(paused.map(|_| (Action::PauseClipboard, s.pause_clipboard.into())));
+        entries.push((Action::KeepAwake, s.keep_awake.into()));
+        for (action, text) in [(Action::Settings, s.settings), (Action::SettingsFile, s.settings_file), (Action::Quit, s.quit)] {
+            entries.push((action, text.into()));
+        }
         unsafe {
             let menu = CreatePopupMenu().ok()?;
             for (i, (action, text)) in entries.iter().enumerate() {
-                if *action == Action::Quit {
+                if *action == Action::Quit || (i > 0 && i == drives.len()) {
                     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
                 }
                 let checked = match action {
@@ -88,7 +95,7 @@ impl Tray {
                     _ => false,
                 };
                 let flags = if checked { MF_STRING | MF_CHECKED } else { MF_STRING };
-                let _ = AppendMenuW(menu, flags, i + 1, &HSTRING::from(*text));
+                let _ = AppendMenuW(menu, flags, i + 1, &HSTRING::from(text.replace('&', "&&")));
             }
             let mut at = POINT::default();
             let _ = GetCursorPos(&mut at);

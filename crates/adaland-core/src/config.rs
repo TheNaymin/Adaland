@@ -107,6 +107,7 @@ pub struct Config {
     pub headphone_flash: bool,
     /// Other programs can show a line with `adaland --notify`.
     pub external_messages: bool,
+    pub usb_drives: bool,
     pub timer_minutes: u32,
     pub timer_sound: bool,
     pub pomodoro_minutes: u32,
@@ -150,6 +151,7 @@ impl Default for Config {
             brightness_flash: true,
             headphone_flash: true,
             external_messages: false,
+            usb_drives: false,
             timer_minutes: 5,
             timer_sound: true,
             pomodoro_minutes: 25,
@@ -241,6 +243,10 @@ headphone_flash = true
 # Let your scripts show a line on the island: adaland.exe --notify "Build done"
 # Every program that runs in your session can use this.
 external_messages = false
+
+# Tell when a USB drive is ready. A click on the message opens it. The tray menu
+# gets an entry that ejects it.
+usb_drives = false
 
 # Default timer length in minutes (1-180), and a sound when it ends.
 timer_minutes = 5
@@ -664,6 +670,7 @@ fn apply(cfg: &mut Config, key: &str, v: &Value, notes: &mut Vec<String>) -> Res
         "brightness_flash" => cfg.brightness_flash = bool_of(v)?,
         "headphone_flash" => cfg.headphone_flash = bool_of(v)?,
         "external_messages" => cfg.external_messages = bool_of(v)?,
+        "usb_drives" => cfg.usb_drives = bool_of(v)?,
         "timer_minutes" => cfg.timer_minutes = int_of(v, 1, 180, notes)?,
         "pomodoro_minutes" => cfg.pomodoro_minutes = int_of(v, 1, 180, notes)?,
         "pomodoro_break_minutes" => cfg.pomodoro_break_minutes = int_of(v, 1, 60, notes)?,
