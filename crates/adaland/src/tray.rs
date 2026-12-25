@@ -1,6 +1,6 @@
 //! Tray icon, its menu, and the global hotkeys.
 
-use adaland_core::config::{Hotkey, parse_hotkey};
+use adaland_core::hotkey::{Hotkey, parse_hotkey};
 use adaland_core::drives::UsbDisk;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};

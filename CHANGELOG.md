@@ -6,6 +6,13 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-26
+
+### Fixed
+
+- Shortcuts take many more keys: letters and signs of every keyboard layout, the number pad, arrows, Insert, Home and others. F1-F24, Pause and Scroll Lock also work alone.
+- The settings page shows the keys while you hold them, and tells why a shortcut cannot be used. Before, it only kept waiting.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added
@@ -83,7 +90,8 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/TheNaymin/Adaland/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/TheNaymin/Adaland/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/TheNaymin/Adaland/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TheNaymin/Adaland/compare/v1.3.0...v1.4.0

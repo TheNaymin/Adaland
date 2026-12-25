@@ -7,9 +7,10 @@ pub mod view;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
-use adaland_core::config::{Config, MAX_QUICK_LAUNCH, parse_hotkey};
+use adaland_core::config::{Config, MAX_QUICK_LAUNCH};
 use adaland_core::config_edit::Setting;
 use adaland_core::form::{self, Command, Control, Focus, Item, Placed};
+use adaland_core::hotkey::{key_name, parse_hotkey};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint};
@@ -90,7 +91,8 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
         WM_KEYDOWN => push(Event::Key(VIRTUAL_KEY(wp.0 as u16))),
         // Without this Windows would open the window menu during a recording.
         WM_SYSKEYDOWN if RECORDING.get() => push(Event::Key(VIRTUAL_KEY(wp.0 as u16))),
-        WM_SYSKEYUP | WM_SYSCHAR if RECORDING.get() => {}
+        WM_SYSKEYUP if RECORDING.get() => push(Event::KeyUp),
+        WM_SYSCHAR if RECORDING.get() => {}
         WM_KEYUP => push(Event::KeyUp),
         WM_DPICHANGED => push(Event::Dpi(unsafe { *(lp.0 as *const RECT) })),
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Event::Theme),
@@ -389,6 +391,7 @@ impl Ui {
             }
             Event::Key(key) if self.extra.recording.is_some() => self.record(key),
             Event::Key(key) => self.key(key),
+            Event::KeyUp if self.extra.recording.is_some() => self.released(),
             Event::KeyUp => self.write_slider(),
             Event::Dpi(r) => {
                 self.scale = unsafe { GetDpiForWindow(self.hwnd) } as f32 / 96.0;
@@ -433,8 +436,8 @@ impl Ui {
         self.by_keys = false;
         self.dirty = true;
         self.pressed = self.hover;
-        if self.extra.recording.take().is_some() {
-            self.rebuild();
+        if self.extra.recording.is_some() {
+            self.end_recording();
         }
         match self.hover {
             Some(Hit::Part(item, part)) => {
@@ -614,32 +617,35 @@ impl Ui {
     /// Takes the next keys as the new shortcut.
     fn record(&mut self, key: VIRTUAL_KEY) {
         let Some(setting) = self.extra.recording else { return };
-        let name = match key.0 {
-            0x30..=0x39 | 0x41..=0x5A => (key.0 as u8 as char).to_string(),
-            0x70..=0x87 => format!("F{}", key.0 - 0x6F),
-            _ => String::new(),
-        };
-        let mut text = String::new();
-        for (modifier, word) in [(VK_CONTROL, "Ctrl+"), (VK_MENU, "Alt+"), (VK_SHIFT, "Shift+"), (VK_LWIN, "Win+"), (VK_RWIN, "Win+")] {
-            if is_down(modifier) && !text.contains(word) {
-                text.push_str(word);
-            }
-        }
+        let mut text = held_modifiers();
         match key {
             VK_ESCAPE => {}
             VK_DELETE | VK_BACK if text.is_empty() => {
-                self.extra.recording = None;
+                self.end_recording();
                 return self.change(setting, Setting::Text(String::new()));
             }
+            VK_CONTROL | VK_MENU | VK_SHIFT | VK_LWIN | VK_RWIN => {
+                self.extra.held = text;
+                self.extra.hint = "";
+                return self.rebuild();
+            }
             _ => {
+                self.extra.held.clear();
+                let name = key_name(key.0).unwrap_or_default();
                 text.push_str(&name);
-                // Without a modifier or a known key it is not finished yet.
-                let Some(hotkey) = parse_hotkey(&text) else { return };
+                let Some(hotkey) = parse_hotkey(&text) else {
+                    self.extra.hint = if name.is_empty() {
+                        t("This key cannot be used", "Bu tuş kullanılamaz")
+                    } else {
+                        t("Hold Ctrl, Alt, Shift or Win too", "Ctrl, Alt, Shift veya Win ile birlikte bas")
+                    };
+                    return self.rebuild();
+                };
                 let modifiers = tray::modifiers(&hotkey);
                 let free = unsafe { RegisterHotKey(None, HOTKEY_TEST, modifiers, hotkey.key as u32) }.is_ok();
                 if free {
                     let _ = unsafe { UnregisterHotKey(None, HOTKEY_TEST) };
-                    self.extra.recording = None;
+                    self.end_recording();
                     return self.change(setting, Setting::Text(text));
                 }
                 // The island itself has the old one.
@@ -649,9 +655,38 @@ impl Ui {
                 }
             }
         }
+        self.end_recording();
+    }
+
+    /// A shortcut of another app does not arrive here: only its modifiers do.
+    fn released(&mut self) {
+        let held = held_modifiers();
+        if held.is_empty() && !self.extra.held.is_empty() {
+            self.extra.hint = t("No key came. Another app may use this shortcut", "Tuş gelmedi. Bu kısayolu başka bir uygulama kullanıyor olabilir");
+        }
+        if held != self.extra.held {
+            self.extra.held = if self.extra.held.is_empty() { String::new() } else { held };
+            self.rebuild();
+        }
+    }
+
+    fn end_recording(&mut self) {
         self.extra.recording = None;
+        self.extra.held.clear();
+        self.extra.hint = "";
         self.rebuild();
     }
+}
+
+/// "Ctrl+Alt+", or nothing.
+fn held_modifiers() -> String {
+    let mut text = String::new();
+    for (modifier, word) in [(VK_CONTROL, "Ctrl+"), (VK_MENU, "Alt+"), (VK_SHIFT, "Shift+"), (VK_LWIN, "Win+"), (VK_RWIN, "Win+")] {
+        if is_down(modifier) && !text.contains(word) {
+            text.push_str(word);
+        }
+    }
+    text
 }
 
 fn is_down(key: VIRTUAL_KEY) -> bool {

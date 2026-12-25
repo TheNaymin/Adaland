@@ -1,5 +1,7 @@
 //! Settings file: a flat TOML subset, parsed by hand. A bad key never stops the rest.
 
+use crate::hotkey::parse_hotkey;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     ThinLine,
@@ -261,6 +263,7 @@ pomodoro_minutes = 25
 pomodoro_break_minutes = 5
 
 # Global hotkey, e.g. "Alt+H" or "Ctrl+Shift+F5". Empty string turns it off.
+# F1-F24, Pause and ScrollLock also work alone.
 hotkey = "Alt+H"
 
 # Hotkey that mutes the microphone in every program, e.g. "Ctrl+Alt+M". Empty: off.
@@ -299,49 +302,6 @@ shelf_downloads = false
 # Example: quick_launch = ['C:\Windows\notepad.exe', 'C:\Windows\System32\calc.exe']
 quick_launch = []
 "##;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Hotkey {
-    pub ctrl: bool,
-    pub alt: bool,
-    pub shift: bool,
-    pub win: bool,
-    /// Windows virtual key code.
-    pub key: u16,
-}
-
-/// Parses "Alt+H", "Ctrl+Shift+F5". Needs at least one modifier. Empty text gives `None`.
-pub fn parse_hotkey(text: &str) -> Option<Hotkey> {
-    let parts: Vec<String> = text.split('+').map(|p| p.trim().to_lowercase()).collect();
-    let (key_part, mods) = parts.split_last()?;
-    let mut hk = Hotkey { ctrl: false, alt: false, shift: false, win: false, key: 0 };
-    for m in mods {
-        match m.as_str() {
-            "ctrl" | "control" => hk.ctrl = true,
-            "alt" => hk.alt = true,
-            "shift" => hk.shift = true,
-            "win" | "windows" => hk.win = true,
-            _ => return None,
-        }
-    }
-    if !(hk.ctrl || hk.alt || hk.shift || hk.win) {
-        return None;
-    }
-    let chars: Vec<char> = key_part.chars().collect();
-    hk.key = match chars.as_slice() {
-        [c @ 'a'..='z'] => c.to_ascii_uppercase() as u16,
-        [c @ '0'..='9'] => *c as u16,
-        ['f', rest @ ..] if !rest.is_empty() && rest.iter().all(char::is_ascii_digit) && rest[0] != '0' => {
-            let n: u16 = rest.iter().collect::<String>().parse().ok()?;
-            if !(1..=24).contains(&n) {
-                return None;
-            }
-            0x70 + n - 1
-        }
-        _ => return None,
-    };
-    Some(hk)
-}
 
 pub(crate) enum Value {
     Bool(bool),
@@ -1043,28 +1003,10 @@ mod tests {
         assert_eq!((c.hotkey.as_str(), w.len()), ("", 0));
         let (c, w) = one("hotkey = \" ctrl + shift + f5 \"");
         assert_eq!((c.hotkey.as_str(), w.len()), ("ctrl + shift + f5", 0));
-        assert_eq!(one("hotkey = \"F5\"").1.len(), 1);
+        assert_eq!(one("hotkey = \"H\"").1.len(), 1);
         let (c, w) = one("mic_hotkey = 'Ctrl+Alt+M'");
         assert_eq!((c.mic_hotkey.as_str(), c.hotkey.as_str(), w.len()), ("Ctrl+Alt+M", "Alt+H", 0));
         assert_eq!(one("mic_hotkey = 'M'").0.mic_hotkey, "");
-    }
-
-    #[test]
-    fn hotkeys() {
-        let k = |t| parse_hotkey(t).unwrap();
-        assert_eq!(k("Alt+H"), Hotkey { ctrl: false, alt: true, shift: false, win: false, key: b'H' as u16 });
-        assert_eq!(k("ctrl+shift+f5"), Hotkey { ctrl: true, alt: false, shift: true, win: false, key: 0x74 });
-        assert_eq!(k(" Win + 7 ").key, b'7' as u16);
-        assert!(k("Windows+a").win);
-        assert_eq!(k("Control+F1").key, 0x70);
-        assert_eq!(k("Alt+F24").key, 0x87);
-        assert_eq!(k("Ctrl+Alt+Shift+Win+z").key, b'Z' as u16);
-        for bad in [
-            "", "  ", "H", "F5", "Alt", "Alt+", "+H", "Alt++H", "Alt+F0", "Alt+F25", "Alt+F05", "Alt+HH", "Alt+Ş",
-            "Foo+H", "Alt+F+1", "Alt+-", "Alt+f 5",
-        ] {
-            assert_eq!(parse_hotkey(bad), None, "{bad:?}");
-        }
     }
 
     #[test]

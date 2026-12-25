@@ -3,6 +3,8 @@
 use adaland_core::config::*;
 use adaland_core::config_edit::Setting;
 use adaland_core::form::{Button, Command, Control, Item, Look, Row};
+use adaland_core::hotkey::parse_hotkey;
+use windows::Win32::UI::Input::KeyboardAndMouse::{MAPVK_VK_TO_CHAR, MapVirtualKeyW};
 
 use crate::draw::icon;
 use crate::launch;
@@ -31,6 +33,10 @@ pub struct Extra {
     pub monitors: usize,
     /// The next keys become the shortcut of this setting.
     pub recording: Option<&'static str>,
+    /// Modifiers that are down during a recording, as "Ctrl+Alt+".
+    pub held: String,
+    /// Why the last keys are no shortcut.
+    pub hint: &'static str,
     /// Setting, and the shortcut that belongs to another app.
     pub busy_keys: Option<(&'static str, String)>,
     /// "Delete all" waits for a yes.
@@ -89,7 +95,18 @@ pub fn items(section: usize, cfg: &Config, extra: &Extra) -> Vec<Item> {
 
 /// "Alt+H" with spaces, as people read it.
 pub fn spaced(keys: &str) -> String {
-    keys.split('+').map(str::trim).collect::<Vec<_>>().join(" + ")
+    keys.split('+').map(|key| on_keyboard(key.trim())).collect::<Vec<_>>().join(" + ")
+}
+
+/// An `Oem` key has its character of the active keyboard layout.
+fn on_keyboard(name: &str) -> String {
+    if !name.to_lowercase().starts_with("oem") {
+        return name.to_string();
+    }
+    let code = parse_hotkey(&format!("Ctrl+{name}")).map_or(0, |h| h.key);
+    // The highest bit marks a dead key.
+    let sign = unsafe { MapVirtualKeyW(code as u32, MAPVK_VK_TO_CHAR) } & 0x7FFF_FFFF;
+    char::from_u32(sign).filter(|c| !c.is_control()).map_or(name.to_string(), |c| c.to_uppercase().collect())
 }
 
 /// Row of a shortcut.
@@ -97,12 +114,14 @@ fn keys(key: &'static str, title: &str, note: &str, now: &str, extra: &Extra) ->
     let recording = extra.recording == Some(key);
     let busy = extra.busy_keys.as_ref().filter(|b| b.0 == key).map(|b| &b.1);
     let text = match (busy, recording) {
+        (_, true) if !extra.held.is_empty() => spaced(&extra.held) + "…",
         (_, true) => t("Press the keys…", "Tuşlara bas…").to_string(),
         (Some(keys), _) => spaced(keys),
         _ if now.is_empty() => t("Off", "Kapalı").to_string(),
         _ => spaced(now),
     };
     let note = match (busy, recording) {
+        (_, true) if !extra.hint.is_empty() => extra.hint,
         (_, true) => t("Esc goes back, Delete turns it off", "Esc vazgeçer, Delete kapatır"),
         (Some(_), _) => t("Another app already uses this shortcut", "Bu kısayolu başka bir uygulama kullanıyor"),
         _ => note,

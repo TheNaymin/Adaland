@@ -9,6 +9,7 @@ pub mod device;
 pub mod downloads;
 pub mod drives;
 pub mod form;
+pub mod hotkey;
 pub mod layout;
 pub mod media;
 pub mod notice;
