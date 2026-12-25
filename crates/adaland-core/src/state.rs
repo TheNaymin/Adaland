@@ -20,6 +20,8 @@ pub enum Flash {
     Power,
     Device,
     LowBattery,
+    /// A line from another program.
+    Message,
     Timer,
     Mic,
     Brightness,
@@ -34,6 +36,7 @@ impl Flash {
             Self::Power => 2500,
             Self::Media => 3600,
             Self::Device | Self::LowBattery => 3800,
+            Self::Message => 5000,
             Self::Timer => 8000,
         }
     }
@@ -42,7 +45,7 @@ impl Flash {
     fn rank(self) -> u8 {
         match self {
             Self::Media => 0,
-            Self::Power | Self::Device => 1,
+            Self::Power | Self::Device | Self::Message => 1,
             Self::LowBattery => 2,
             Self::Timer => 3,
             Self::Mic | Self::Brightness | Self::Volume => 4,
@@ -51,7 +54,7 @@ impl Flash {
 
     /// These wait when they cannot be shown now; the others are dropped.
     fn must_be_seen(self) -> bool {
-        matches!(self, Self::Timer | Self::LowBattery)
+        matches!(self, Self::Timer | Self::LowBattery | Self::Message)
     }
 
     /// A level changes while the user looks elsewhere, so it ignores the pointer.
@@ -66,6 +69,7 @@ impl Flash {
             Self::Device => cfg.headphone_flash,
             Self::Brightness => cfg.brightness_flash,
             Self::Volume => cfg.volume_flash != VolumeFlash::Off,
+            Self::Message => cfg.external_messages,
             Self::Mic => !cfg.mic_hotkey.is_empty(),
             Self::Timer => true,
         }
@@ -150,6 +154,7 @@ pub struct Island {
     /// Flashes that wait for a free island.
     waiting_timer: bool,
     waiting_battery: bool,
+    waiting_message: bool,
     volume_key_until: u64,
     volume_changed_at: Option<u64>,
     min_open_until: u64,
@@ -170,6 +175,7 @@ impl Island {
             flash_until: None,
             waiting_timer: false,
             waiting_battery: false,
+            waiting_message: false,
             volume_key_until: 0,
             volume_changed_at: None,
             min_open_until: 0,
@@ -188,6 +194,11 @@ impl Island {
     /// The wheel gesture that came to this tab can still go on.
     pub fn tab_is_locked(&self, now: u64) -> bool {
         now < self.tab_locked_until
+    }
+
+    /// The message is on the island or still has to come.
+    pub fn needs_message(&self) -> bool {
+        self.waiting_message || self.state == State::Flash(Flash::Message)
     }
 
     pub fn user_hidden(&self) -> bool {
@@ -250,6 +261,7 @@ impl Island {
                 match flash {
                     Flash::Timer => self.waiting_timer = false,
                     Flash::LowBattery => self.waiting_battery = false,
+                    Flash::Message => self.waiting_message = false,
                     _ => {}
                 }
                 if self.state == State::Flash(flash) {
@@ -321,6 +333,9 @@ impl Island {
         if std::mem::take(&mut self.waiting_battery) {
             self.flash(Flash::LowBattery, now, cfg);
         }
+        if std::mem::take(&mut self.waiting_message) {
+            self.flash(Flash::Message, now, cfg);
+        }
     }
 
     fn pointer_changed(&mut self, now: u64, cfg: &Config) {
@@ -390,6 +405,7 @@ impl Island {
         if flash.must_be_seen() {
             self.waiting_timer |= flash == Flash::Timer;
             self.waiting_battery |= flash == Flash::LowBattery;
+            self.waiting_message |= flash == Flash::Message;
         }
     }
 
@@ -523,6 +539,27 @@ mod tests {
         assert_eq!(i.state(), State::Flash(Flash::Mic));
         i.handle(Event::Tick, 1510, &cfg);
         assert_eq!(i.state(), State::Flash(Flash::Timer), "the end of the timer still comes");
+    }
+
+    #[test]
+    fn a_message_waits_for_a_free_island() {
+        let (mut i, mut cfg) = setup();
+        i.handle(Event::Flash(Flash::Message), 0, &cfg);
+        assert!(!i.needs_message(), "off by default");
+        cfg.external_messages = true;
+        i.handle(Event::ToggleHidden, 0, &cfg);
+        i.handle(Event::Flash(Flash::Message), 10, &cfg);
+        assert_eq!(i.state(), State::Hidden);
+        assert!(i.needs_message());
+        i.handle(Event::ToggleHidden, 20, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Message));
+        i.handle(Event::Flash(Flash::Timer), 30, &cfg);
+        i.handle(Event::Flash(Flash::Media), 40, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Timer));
+        i.handle(Event::Tick, 8030, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Message));
+        i.handle(Event::Tick, 13030, &cfg);
+        assert_eq!((i.state(), i.needs_message()), (State::ThinLine, false));
     }
 
     #[test]

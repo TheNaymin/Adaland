@@ -143,6 +143,8 @@ pub struct Model {
     pub brightness: u8,
     /// Last headphone that was connected or removed.
     pub headset: Option<Headset>,
+    /// Line from another program. Only here, never on the disk.
+    pub message: Option<String>,
     pub cards: Cards,
 }
 
@@ -163,6 +165,7 @@ impl Model {
             power: PowerWatch::default(),
             brightness: 0,
             headset: None,
+            message: None,
             cards: Cards {
                 pager: Pager::new(Filter::Shelf),
                 count: 0,

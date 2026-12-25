@@ -218,6 +218,11 @@ fn notifications(cfg: &Config) -> Vec<Item> {
     ]);
     let mute = t("For browsers and the last player", "Tarayıcılar ve son bildiren oynatıcı için");
     let replace = t("Replace the volume display of Windows", "Windows ses göstergesinin yerine geç");
+    let external = t("Messages from your scripts", "Betiklerinden gelen iletiler");
+    let external_note = t(
+        "adaland.exe --notify \"text\". Every program you run can send one",
+        "adaland.exe --notify \"metin\". Çalıştırdığın her program gönderebilir",
+    );
     vec![
         switch("media_flash", t("New track", "Yeni parça"), "", cfg.media_flash),
         switch("mute_repeat_sources", t("Mute a repeated source", "Aynı kaynağı sustur"), mute, cfg.mute_repeat_sources),
@@ -225,6 +230,7 @@ fn notifications(cfg: &Config) -> Vec<Item> {
         switch("replace_volume_osd", replace, "", cfg.replace_volume_osd),
         switch("power_flash", t("Battery and charging", "Pil ve şarj"), "", cfg.power_flash),
         switch("brightness_flash", t("Screen brightness", "Ekran parlaklığı"), "", cfg.brightness_flash),
+        switch("external_messages", external, external_note, cfg.external_messages),
     ]
 }
 

@@ -18,6 +18,7 @@ mod media;
 mod messages;
 mod mic;
 mod model;
+mod notify;
 mod player;
 mod power;
 mod render;
@@ -69,6 +70,11 @@ fn run() -> Result<()> {
 
 fn main() {
     crash::install();
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() == Some("--notify") {
+        // For scripts: no window, only an exit code.
+        std::process::exit(notify::send(&args.collect::<Vec<_>>().join(" ")));
+    }
     #[cfg(debug_assertions)]
     if std::env::args().any(|a| a == "--crash") {
         panic!("secret text that must not reach the file");

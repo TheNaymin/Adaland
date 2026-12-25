@@ -56,6 +56,8 @@ pub enum Msg {
     MicKey,
     MicChanged,
     MicDeviceChanged,
+    /// A clean line from another program.
+    Notify(String),
     /// Any sound endpoint: id, and whether it can play now.
     Endpoint(String, bool),
     Headset(Headset),

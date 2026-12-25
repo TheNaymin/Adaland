@@ -105,6 +105,8 @@ pub struct Config {
     pub power_flash: bool,
     pub brightness_flash: bool,
     pub headphone_flash: bool,
+    /// Other programs can show a line with `adaland --notify`.
+    pub external_messages: bool,
     pub timer_minutes: u32,
     pub timer_sound: bool,
     pub hotkey: String,
@@ -145,6 +147,7 @@ impl Default for Config {
             power_flash: true,
             brightness_flash: true,
             headphone_flash: true,
+            external_messages: false,
             timer_minutes: 5,
             timer_sound: true,
             hotkey: "Alt+H".to_string(),
@@ -230,6 +233,10 @@ brightness_flash = true
 
 # Flash the island when headphones connect or disconnect.
 headphone_flash = true
+
+# Let your scripts show a line on the island: adaland.exe --notify "Build done"
+# Every program that runs in your session can use this.
+external_messages = false
 
 # Default timer length in minutes (1-180), and a sound when it ends.
 timer_minutes = 5
@@ -647,6 +654,7 @@ fn apply(cfg: &mut Config, key: &str, v: &Value, notes: &mut Vec<String>) -> Res
         "power_flash" => cfg.power_flash = bool_of(v)?,
         "brightness_flash" => cfg.brightness_flash = bool_of(v)?,
         "headphone_flash" => cfg.headphone_flash = bool_of(v)?,
+        "external_messages" => cfg.external_messages = bool_of(v)?,
         "timer_minutes" => cfg.timer_minutes = int_of(v, 1, 180, notes)?,
         "timer_sound" => cfg.timer_sound = bool_of(v)?,
         "hotkey" => cfg.hotkey = hotkey_of(v)?,

@@ -9,6 +9,7 @@ pub mod device;
 pub mod form;
 pub mod layout;
 pub mod media;
+pub mod notice;
 pub mod player;
 pub mod power;
 pub mod spring;

@@ -15,6 +15,7 @@ pub const SURFACE_H: f32 = 132.0;
 const PANEL_W: f32 = 640.0;
 const PANEL_H: f32 = 112.0;
 const PANEL_H_SHORT: f32 = 80.0;
+pub const MESSAGE_W: f32 = 480.0;
 /// Length of the resting island on the left and right edge.
 const SIDE_H: f32 = 120.0;
 
@@ -133,6 +134,7 @@ pub fn shape(scene: Scene, cfg: &Config, media: MediaFacts) -> Shape {
         Scene::Media | Scene::Launch | Scene::Tools | Scene::Cards | Scene::Drop => (PANEL_W, PANEL_H),
         Scene::Flash(Flash::Media) => (400.0, 64.0),
         Scene::Flash(Flash::Volume | Flash::Brightness) => (240.0, 36.0),
+        Scene::Flash(Flash::Message) => (MESSAGE_W, 44.0),
         Scene::Flash(_) => (300.0, 44.0),
     };
     Shape { w, h, gap }
@@ -410,11 +412,12 @@ pub fn hit(scene: Scene, facts: Facts, x: f32, y: f32) -> Option<Hit> {
 mod tests {
     use super::*;
 
-    const FLASHES: [Flash; 8] = [
+    const FLASHES: [Flash; 9] = [
         Flash::Media,
         Flash::Power,
         Flash::Device,
         Flash::LowBattery,
+        Flash::Message,
         Flash::Timer,
         Flash::Mic,
         Flash::Brightness,

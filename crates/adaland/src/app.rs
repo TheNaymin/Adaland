@@ -31,6 +31,7 @@ use crate::media::Media;
 use crate::messages::{self, Msg};
 use crate::mic::Mic;
 use crate::model::{Card, CardKind, Cover, Model, Track, Volume};
+use crate::notify;
 use crate::player;
 use crate::power;
 use crate::render::Renderer;
@@ -416,6 +417,11 @@ impl App {
                     self.model.volume = audio.read();
                     self.dirty |= self.scene != Some(Scene::Line);
                 }
+            }
+            Msg::Notify(text) => {
+                self.model.message = Some(text);
+                self.dirty = true;
+                self.send(Event::Flash(Flash::Message));
             }
             Msg::MicKey => self.toggle_mic(),
             Msg::MicChanged => self.read_mic(),
@@ -1007,6 +1013,10 @@ impl App {
         }
         self.apply_cards_config();
         settings::set_autostart(self.cfg.autostart);
+        notify::accept(self.cfg.external_messages);
+        if !self.cfg.external_messages {
+            self.send(Event::FlashGone(Flash::Message));
+        }
         self.model.mic_on = !self.cfg.mic_hotkey.is_empty();
         if self.model.mic_on != self.mic.is_some() {
             self.mic = self.model.mic_on.then(|| Mic::new().ok()).flatten();
@@ -1184,6 +1194,9 @@ impl App {
             self.update_region();
             if scene != Scene::Launch {
                 self.clear_slot_icons();
+            }
+            if !self.island.needs_message() {
+                self.model.message = None;
             }
             if scene != Scene::Cards {
                 self.model.cards.page.clear();

@@ -170,6 +170,10 @@ pub fn run(folder: &str) -> Result<()> {
             shot(&format!("tools-{name}"), Scene::Tools, Some(Hit::Mic), &model)?;
         }
         model.mic_on = false;
+        for (name, text) in [("message", "Derleme bitti: 157 test geçti"), ("message-long", &"Uzun bir ileti ".repeat(6)[..80])] {
+            model.message = Some(text.into());
+            shot(name, Scene::Flash(Flash::Message), None, &model)?;
+        }
         shot("volume", Scene::Flash(Flash::Volume), None, &model)?;
         shot("track", Scene::Flash(Flash::Media), None, &model)?;
         for (name, filter, on, page, count, hover) in [

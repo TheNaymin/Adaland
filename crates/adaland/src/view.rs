@@ -146,6 +146,12 @@ impl Painter<'_> {
                 self.level(icon::BRIGHTNESS, level, self.colors.text, self.colors.accent);
             }
             Scene::Flash(Flash::Timer) => self.notice(icon::TIMER, strings().time_is_up, ""),
+            Scene::Flash(Flash::Message) => {
+                let Some(message) = &self.model.message else { return };
+                let at = |x, w| self.at(Rect::new(x, 0.0, w, 44.0));
+                self.text(icon::MESSAGE, &self.canvas.icon, Align::Center, at(12.0, 28.0), self.colors.accent);
+                self.text(message, &self.canvas.title, Align::Left, at(48.0, MESSAGE_W - 64.0), self.colors.text);
+            }
             Scene::Flash(Flash::Mic) => {
                 let (glyph, text) = match self.model.mic_muted {
                     Some(false) => (icon::MIC, strings().mic_on),
