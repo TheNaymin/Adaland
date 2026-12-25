@@ -52,6 +52,9 @@ pub struct Strings {
     pub hours: &'static str,
     pub yesterday: &'static str,
     pub days: &'static str,
+    pub mic_on: &'static str,
+    pub mic_off: &'static str,
+    pub mic_none: &'static str,
     pub config_not_changed: &'static str,
     pub config_not_changed_hint: &'static str,
 }
@@ -105,6 +108,9 @@ static ENGLISH: Strings = Strings {
     hours: "h",
     yesterday: "Yesterday",
     days: "days",
+    mic_on: "Microphone is on",
+    mic_off: "Microphone is muted",
+    mic_none: "No microphone",
     config_not_changed: "The settings file cannot be changed",
     config_not_changed_hint: "Correct the file first",
 };
@@ -158,6 +164,9 @@ static TURKISH: Strings = Strings {
     hours: "sa",
     yesterday: "Dün",
     days: "gün",
+    mic_on: "Mikrofon açık",
+    mic_off: "Mikrofon sessiz",
+    mic_none: "Mikrofon yok",
     config_not_changed: "Ayar dosyası değiştirilemedi",
     config_not_changed_hint: "Önce dosyadaki hatayı düzelt",
 };

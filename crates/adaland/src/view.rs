@@ -146,6 +146,14 @@ impl Painter<'_> {
                 self.level(icon::BRIGHTNESS, level, self.colors.text, self.colors.accent);
             }
             Scene::Flash(Flash::Timer) => self.notice(icon::TIMER, strings().time_is_up, ""),
+            Scene::Flash(Flash::Mic) => {
+                let (glyph, text) = match self.model.mic_muted {
+                    Some(false) => (icon::MIC, strings().mic_on),
+                    Some(true) => (icon::MIC_OFF, strings().mic_off),
+                    None => (icon::MIC_OFF, strings().mic_none),
+                };
+                self.notice(glyph, text, "");
+            }
             Scene::Flash(Flash::Power) => {
                 let on_ac = self.model.power.on_ac() == Some(true);
                 let (glyph, text) =
@@ -308,6 +316,17 @@ impl Painter<'_> {
         self.button(Hit::TimerReset, TIMER.reset, icon::RESET, timer.is_active());
         self.play_button(Hit::WatchToggle, WATCH.toggle, watch.is_running());
         self.button(Hit::WatchReset, WATCH.reset, icon::RESET, watch.is_active());
+        if self.model.mic_on {
+            // Muted is the state that one must not forget.
+            let (glyph, c) = match self.model.mic_muted {
+                Some(false) => (icon::MIC, self.colors.text),
+                Some(true) => (icon::MIC_OFF, self.colors.danger),
+                None => (icon::MIC_OFF, self.colors.track),
+            };
+            let r = self.at(MIC);
+            self.feedback(Hit::Mic, r, r.h / 2.0);
+            self.text(glyph, &self.canvas.icon, Align::Center, r, c);
+        }
         if timer.is_active() {
             self.bar(self.at(TIMER.bar), timer.fraction(now), self.colors.accent);
         }

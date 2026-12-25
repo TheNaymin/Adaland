@@ -29,10 +29,10 @@ pub const CLIPBOARD: usize = 4;
 #[derive(Default)]
 pub struct Extra {
     pub monitors: usize,
-    /// The next keys become the shortcut.
-    pub recording: bool,
-    /// This shortcut belongs to another app.
-    pub busy_keys: Option<String>,
+    /// The next keys become the shortcut of this setting.
+    pub recording: Option<&'static str>,
+    /// Setting, and the shortcut that belongs to another app.
+    pub busy_keys: Option<(&'static str, String)>,
     /// "Delete all" waits for a yes.
     pub asking: bool,
     pub erased: bool,
@@ -92,21 +92,30 @@ pub fn spaced(keys: &str) -> String {
     keys.split('+').map(str::trim).collect::<Vec<_>>().join(" + ")
 }
 
-fn general(cfg: &Config, extra: &Extra) -> Vec<Item> {
-    let text = match (&extra.busy_keys, extra.recording) {
+/// Row of a shortcut.
+fn keys(key: &'static str, title: &str, note: &str, now: &str, extra: &Extra) -> Item {
+    let recording = extra.recording == Some(key);
+    let busy = extra.busy_keys.as_ref().filter(|b| b.0 == key).map(|b| &b.1);
+    let text = match (busy, recording) {
         (_, true) => t("Press the keys…", "Tuşlara bas…").to_string(),
         (Some(keys), _) => spaced(keys),
-        _ if cfg.hotkey.is_empty() => t("Off", "Kapalı").to_string(),
-        _ => spaced(&cfg.hotkey),
+        _ if now.is_empty() => t("Off", "Kapalı").to_string(),
+        _ => spaced(now),
     };
-    let note = match (&extra.busy_keys, extra.recording) {
+    let note = match (busy, recording) {
         (_, true) => t("Esc goes back, Delete turns it off", "Esc vazgeçer, Delete kapatır"),
         (Some(_), _) => t("Another app already uses this shortcut", "Bu kısayolu başka bir uygulama kullanıyor"),
-        _ => t("Press the button and then the keys", "Değiştirmek için düğmeye, sonra tuşlara bas"),
+        _ => note,
     };
-    let title = t("Show or hide the island", "Adayı göster veya gizle");
-    let mut keys = row("hotkey", title, note, Control::Keys { text, recording: extra.recording });
-    keys.alert = extra.busy_keys.is_some() && !extra.recording;
+    let alert = busy.is_some() && !recording;
+    Item::Row(Row { alert, ..row(key, title, note, Control::Keys { text, recording }) })
+}
+
+fn general(cfg: &Config, extra: &Extra) -> Vec<Item> {
+    let toggle = t("Show or hide the island", "Adayı göster veya gizle");
+    let hint = t("Press the button and then the keys", "Değiştirmek için düğmeye, sonra tuşlara bas");
+    let mic = t("Mute the microphone", "Mikrofonu sessize al");
+    let mic_hint = t("For all programs. The button is on the tools tab", "Bütün programlar için. Düğmesi Araçlar sekmesinde");
     let expand = choice("expand", t("What opens the island", "Adayı açan hareket"), "", cfg.expand, vec![
         (t("Hover", "Üstüne gelme"), "hover", ExpandOn::Hover),
         (t("Click", "Tıklama"), "click", ExpandOn::Click),
@@ -116,7 +125,8 @@ fn general(cfg: &Config, extra: &Extra) -> Vec<Item> {
     let full = t("The island stays away from games and videos", "Oyun ve video sırasında ada görünmez");
     vec![
         switch("autostart", t("Start with Windows", "Windows ile başla"), "", cfg.autostart),
-        Item::Row(keys),
+        keys("hotkey", toggle, hint, &cfg.hotkey, extra),
+        keys("mic_hotkey", mic, mic_hint, &cfg.mic_hotkey, extra),
         Item::Row(expand),
         slider("open_delay_ms", t("Delay before it opens", "Açılma gecikmesi"), "", cfg.open_delay_ms, delay, "ms"),
         slider("close_delay_ms", t("Delay before it closes", "Kapanma gecikmesi"), "", cfg.close_delay_ms, delay, "ms"),
@@ -353,7 +363,7 @@ mod tests {
     fn the_app_accepts_every_value() {
         let extra = Extra { monitors: 3, ..Extra::default() };
         // These have their own control.
-        let mut keys = vec!["hotkey", "quick_launch", "clipboard_exclude"];
+        let mut keys = vec!["hotkey", "mic_hotkey", "quick_launch", "clipboard_exclude"];
         for section in 0..sections().len() {
             for item in items(section, &Config::default(), &extra) {
                 let Item::Row(row) = item else { continue };

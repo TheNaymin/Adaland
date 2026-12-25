@@ -102,6 +102,7 @@ pub struct CardFacts {
 pub struct Facts {
     pub media: MediaFacts,
     pub has_cards: bool,
+    pub has_mic: bool,
     pub cards: CardFacts,
 }
 
@@ -195,6 +196,7 @@ pub enum Hit {
     TimerReset,
     WatchToggle,
     WatchReset,
+    Mic,
     Filter(Filter),
     PageBack,
     PageNext,
@@ -281,6 +283,8 @@ const fn clock_panel(x: f32) -> ClockPanel {
 
 pub const TIMER: ClockPanel = clock_panel(24.0);
 pub const WATCH: ClockPanel = clock_panel(284.0);
+/// Mutes the microphone. Only when that feature is on.
+pub const MIC: Rect = Rect::new(504.0, 18.0, 36.0, 36.0);
 pub const TIMER_LESS: Rect = Rect::new(184.0, 10.0, 24.0, 24.0);
 pub const TIMER_MORE: Rect = Rect::new(212.0, 10.0, 24.0, 24.0);
 
@@ -371,7 +375,7 @@ pub fn controls(scene: Scene, facts: Facts) -> Vec<(Rect, Hit)> {
             all
         }
         Scene::Launch => (0..SLOTS).map(|i| (slot(i), Hit::Slot(i))).collect(),
-        Scene::Tools => vec![
+        Scene::Tools => [
             (TIMER.digits, Hit::TimerDigits),
             (TIMER_LESS, Hit::TimerLess),
             (TIMER_MORE, Hit::TimerMore),
@@ -379,7 +383,10 @@ pub fn controls(scene: Scene, facts: Facts) -> Vec<(Rect, Hit)> {
             (TIMER.reset, Hit::TimerReset),
             (WATCH.toggle, Hit::WatchToggle),
             (WATCH.reset, Hit::WatchReset),
-        ],
+        ]
+        .into_iter()
+        .chain(facts.has_mic.then_some((MIC, Hit::Mic)))
+        .collect(),
         Scene::Cards => card_controls(facts.cards),
         _ => return Vec::new(),
     };
@@ -403,12 +410,13 @@ pub fn hit(scene: Scene, facts: Facts, x: f32, y: f32) -> Option<Hit> {
 mod tests {
     use super::*;
 
-    const FLASHES: [Flash; 7] = [
+    const FLASHES: [Flash; 8] = [
         Flash::Media,
         Flash::Power,
         Flash::Device,
         Flash::LowBattery,
         Flash::Timer,
+        Flash::Mic,
         Flash::Brightness,
         Flash::Volume,
     ];
@@ -498,7 +506,7 @@ mod tests {
         ];
         for scene in [Scene::Media, Scene::Launch, Scene::Tools, Scene::Cards] {
             for (i, media) in facts().into_iter().enumerate() {
-                let facts = Facts { media, has_cards: i % 2 == 0 || scene == Scene::Cards, cards: cards[i % 3] };
+                let facts = Facts { media, has_cards: i % 2 == 0 || scene == Scene::Cards, has_mic: true, cards: cards[i % 3] };
                 let h = shape(scene, &Config::default(), media).h;
                 let mut all: Vec<Rect> = controls(scene, facts)
                     .into_iter()
@@ -533,7 +541,7 @@ mod tests {
     fn hits_follow_the_scene() {
         let media = MediaFacts { has_timeline: true, many_sessions: false };
         let cards = CardFacts { shown: 2, pages: 1, has_shelf: true, offer: false };
-        let facts = Facts { media, has_cards: true, cards };
+        let facts = Facts { media, has_cards: true, has_mic: false, cards };
         let at = |scene, r: Rect| hit(scene, facts, r.x + r.w / 2.0, r.y + r.h / 2.0);
         let p = media_panel(media);
         assert_eq!(at(Scene::Media, p.play), Some(Hit::PlayPause));
@@ -541,6 +549,7 @@ mod tests {
         assert_eq!(at(Scene::Launch, slot(2)), Some(Hit::Slot(2)));
         assert_eq!(at(Scene::Tools, WATCH.reset), Some(Hit::WatchReset));
         assert_eq!(at(Scene::Launch, volume_button(PANEL_H)), Some(Hit::Volume));
+        assert_eq!(at(Scene::Tools, MIC), None, "the feature is off");
         assert_eq!(at(Scene::Idle, p.cover), None);
         assert_eq!(hit(Scene::Media, facts, 2.0, 2.0), None);
         assert_eq!(at(Scene::Cards, card(1)), Some(Hit::Card(1)));

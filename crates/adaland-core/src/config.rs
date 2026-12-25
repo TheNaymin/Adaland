@@ -108,6 +108,8 @@ pub struct Config {
     pub timer_minutes: u32,
     pub timer_sound: bool,
     pub hotkey: String,
+    /// Mutes the microphone. Empty: Adaland does not look at the microphone.
+    pub mic_hotkey: String,
     pub autostart: bool,
     pub clipboard: bool,
     pub clipboard_keep: Keep,
@@ -146,6 +148,7 @@ impl Default for Config {
             timer_minutes: 5,
             timer_sound: true,
             hotkey: "Alt+H".to_string(),
+            mic_hotkey: String::new(),
             autostart: false,
             clipboard: false,
             clipboard_keep: Keep::Day,
@@ -234,6 +237,9 @@ timer_sound = true
 
 # Global hotkey, e.g. "Alt+H" or "Ctrl+Shift+F5". Empty string turns it off.
 hotkey = "Alt+H"
+
+# Hotkey that mutes the microphone in every program, e.g. "Ctrl+Alt+M". Empty: off.
+mic_hotkey = ""
 
 # Start with Windows.
 autostart = false
@@ -578,6 +584,14 @@ fn list_of(v: &Value) -> Result<Vec<String>, String> {
     }
 }
 
+fn hotkey_of(v: &Value) -> Result<String, String> {
+    let s = string_of(v)?.trim();
+    if !s.is_empty() && parse_hotkey(s).is_none() {
+        return Err(format!("invalid hotkey `{s}`, expected e.g. `Alt+H` or `Ctrl+Shift+F5`"));
+    }
+    Ok(s.to_string())
+}
+
 fn accent_of(v: &Value) -> Result<Option<[u8; 3]>, String> {
     let s = string_of(v)?;
     if s == "system" {
@@ -635,13 +649,8 @@ fn apply(cfg: &mut Config, key: &str, v: &Value, notes: &mut Vec<String>) -> Res
         "headphone_flash" => cfg.headphone_flash = bool_of(v)?,
         "timer_minutes" => cfg.timer_minutes = int_of(v, 1, 180, notes)?,
         "timer_sound" => cfg.timer_sound = bool_of(v)?,
-        "hotkey" => {
-            let s = string_of(v)?;
-            if !s.trim().is_empty() && parse_hotkey(s).is_none() {
-                return Err(format!("invalid hotkey `{s}`, expected e.g. `Alt+H` or `Ctrl+Shift+F5`"));
-            }
-            cfg.hotkey = s.trim().to_string();
-        }
+        "hotkey" => cfg.hotkey = hotkey_of(v)?,
+        "mic_hotkey" => cfg.mic_hotkey = hotkey_of(v)?,
         "autostart" => cfg.autostart = bool_of(v)?,
         "clipboard" => cfg.clipboard = bool_of(v)?,
         // A history without an end is not offered.
@@ -1002,6 +1011,9 @@ mod tests {
         let (c, w) = one("hotkey = \" ctrl + shift + f5 \"");
         assert_eq!((c.hotkey.as_str(), w.len()), ("ctrl + shift + f5", 0));
         assert_eq!(one("hotkey = \"F5\"").1.len(), 1);
+        let (c, w) = one("mic_hotkey = 'Ctrl+Alt+M'");
+        assert_eq!((c.mic_hotkey.as_str(), c.hotkey.as_str(), w.len()), ("Ctrl+Alt+M", "Alt+H", 0));
+        assert_eq!(one("mic_hotkey = 'M'").0.mic_hotkey, "");
     }
 
     #[test]

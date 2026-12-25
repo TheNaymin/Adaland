@@ -1,4 +1,4 @@
-//! Tray icon, its menu, and the global hotkey.
+//! Tray icon, its menu, and the global hotkeys.
 
 use adaland_core::config::{Hotkey, parse_hotkey};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
@@ -8,7 +8,6 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, Result};
 
-use crate::input::HOTKEY_TOGGLE;
 use crate::strings::strings;
 use crate::theme::taskbar_is_dark;
 use crate::window::WM_TRAY;
@@ -97,13 +96,17 @@ impl Tray {
         }
     }
 
-    /// Returns `false` when another app already uses the keys.
-    pub fn set_hotkey(&self, text: &str) -> bool {
-        unsafe {
-            let _ = UnregisterHotKey(Some(self.hwnd), HOTKEY_TOGGLE);
-            let Some(key) = parse_hotkey(text) else { return true };
-            RegisterHotKey(Some(self.hwnd), HOTKEY_TOGGLE, modifiers(&key), key.key as u32).is_ok()
+    /// Id and keys of every shortcut. Returns the ones that something else already uses.
+    pub fn set_hotkeys<'a, const N: usize>(&self, all: [(i32, &'a str); N]) -> impl Iterator<Item = &'a str> {
+        // All go first: two shortcuts can change places.
+        for (id, _) in all {
+            let _ = unsafe { UnregisterHotKey(Some(self.hwnd), id) };
         }
+        let hwnd = self.hwnd;
+        all.into_iter().filter_map(move |(id, text)| {
+            let key = parse_hotkey(text)?;
+            unsafe { RegisterHotKey(Some(hwnd), id, modifiers(&key), key.key as u32) }.is_err().then_some(text)
+        })
     }
 }
 

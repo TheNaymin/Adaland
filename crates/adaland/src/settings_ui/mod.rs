@@ -317,7 +317,7 @@ impl Ui {
         self.placed = form::place(&self.items, &self.view);
         self.scroll = self.scroll.clamp(0.0, form::scroll_range(&self.placed));
         self.focus = form::keep_focus(&self.items, self.focus);
-        RECORDING.set(self.extra.recording);
+        RECORDING.set(self.extra.recording.is_some());
         self.update_hover();
         self.dirty = true;
     }
@@ -387,7 +387,7 @@ impl Ui {
                 self.scroll_by(-delta as f32 / WHEEL_DELTA as f32 * 54.0);
                 self.update_hover();
             }
-            Event::Key(key) if self.extra.recording => self.record(key),
+            Event::Key(key) if self.extra.recording.is_some() => self.record(key),
             Event::Key(key) => self.key(key),
             Event::KeyUp => self.write_slider(),
             Event::Dpi(r) => {
@@ -433,8 +433,7 @@ impl Ui {
         self.by_keys = false;
         self.dirty = true;
         self.pressed = self.hover;
-        if self.extra.recording {
-            self.extra.recording = false;
+        if self.extra.recording.take().is_some() {
             self.rebuild();
         }
         match self.hover {
@@ -486,7 +485,7 @@ impl Ui {
                 }
             }
             Control::Keys { .. } => {
-                self.extra.recording = true;
+                self.extra.recording = Some(key);
                 self.extra.busy_keys = None;
                 self.rebuild();
             }
@@ -614,6 +613,7 @@ impl Ui {
 
     /// Takes the next keys as the new shortcut.
     fn record(&mut self, key: VIRTUAL_KEY) {
+        let Some(setting) = self.extra.recording else { return };
         let name = match key.0 {
             0x30..=0x39 | 0x41..=0x5A => (key.0 as u8 as char).to_string(),
             0x70..=0x87 => format!("F{}", key.0 - 0x6F),
@@ -628,8 +628,8 @@ impl Ui {
         match key {
             VK_ESCAPE => {}
             VK_DELETE | VK_BACK if text.is_empty() => {
-                self.extra.recording = false;
-                return self.change("hotkey", Setting::Text(String::new()));
+                self.extra.recording = None;
+                return self.change(setting, Setting::Text(String::new()));
             }
             _ => {
                 text.push_str(&name);
@@ -639,16 +639,17 @@ impl Ui {
                 let free = unsafe { RegisterHotKey(None, HOTKEY_TEST, modifiers, hotkey.key as u32) }.is_ok();
                 if free {
                     let _ = unsafe { UnregisterHotKey(None, HOTKEY_TEST) };
-                    self.extra.recording = false;
-                    return self.change("hotkey", Setting::Text(text));
+                    self.extra.recording = None;
+                    return self.change(setting, Setting::Text(text));
                 }
                 // The island itself has the old one.
-                if parse_hotkey(&self.cfg.hotkey) != Some(hotkey) {
-                    self.extra.busy_keys = Some(text);
+                let old = if setting == "hotkey" { &self.cfg.hotkey } else { &self.cfg.mic_hotkey };
+                if parse_hotkey(old) != Some(hotkey) {
+                    self.extra.busy_keys = Some((setting, text));
                 }
             }
         }
-        self.extra.recording = false;
+        self.extra.recording = None;
         self.rebuild();
     }
 }
@@ -701,9 +702,9 @@ pub fn shots(folder: &std::path::Path) -> Result<()> {
         for section in 0..pages::sections().len() {
             let extra = Extra {
                 monitors: 2,
-                recording: theme == Theme::Light,
+                recording: (theme == Theme::Light).then_some("hotkey"),
                 asking: theme == Theme::Light,
-                busy_keys: Some("Ctrl+Alt+A".into()),
+                busy_keys: Some(("mic_hotkey", "Ctrl+Alt+A".into())),
                 ..Extra::default()
             };
             let items = pages::items(section, &cfg, &extra);

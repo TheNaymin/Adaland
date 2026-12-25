@@ -25,10 +25,11 @@ use crate::clipboard::{self, Copied};
 use crate::clock::{self, now_ms, unix_ms};
 use crate::fullscreen;
 use crate::headset;
-use crate::input::{self, VolumeKey};
+use crate::input::{self, HOTKEY_MIC, HOTKEY_TOGGLE, VolumeKey};
 use crate::launch;
 use crate::media::Media;
 use crate::messages::{self, Msg};
+use crate::mic::Mic;
 use crate::model::{Card, CardKind, Cover, Model, Track, Volume};
 use crate::player;
 use crate::power;
@@ -83,6 +84,7 @@ pub struct App {
     /// `None` when the audio service does not run.
     audio: Option<Audio>,
     tray: Tray,
+    mic: Option<Mic>,
     /// These exist only while a setting needs them.
     power: Option<power::Watch>,
     media_keys: bool,
@@ -158,6 +160,7 @@ impl App {
             tracks: TrackWatch::default(),
             audio: Audio::new().ok(),
             tray: Tray::new(hwnd),
+            mic: None,
             power: None,
             media_keys: false,
             volume_keys: false,
@@ -414,6 +417,14 @@ impl App {
                     self.dirty |= self.scene != Some(Scene::Line);
                 }
             }
+            Msg::MicKey => self.toggle_mic(),
+            Msg::MicChanged => self.read_mic(),
+            Msg::MicDeviceChanged => {
+                if let Some(mic) = &mut self.mic {
+                    mic.rebind();
+                }
+                self.read_mic();
+            }
             Msg::SlotIcon(slot, pixels) => {
                 if self.scene == Some(Scene::Launch) {
                     self.view.set_slot_icon(slot, Some(&pixels));
@@ -666,6 +677,18 @@ impl App {
         self.send(Event::VolumeChanged);
     }
 
+    fn read_mic(&mut self) {
+        let muted = self.mic.as_ref().and_then(Mic::muted);
+        self.dirty |= muted != self.model.mic_muted && self.scene != Some(Scene::Line);
+        self.model.mic_muted = muted;
+    }
+
+    fn toggle_mic(&mut self) {
+        self.model.mic_muted = self.mic.as_ref().and_then(Mic::toggle);
+        self.dirty = true;
+        self.send(Event::Flash(Flash::Mic));
+    }
+
     fn has_controls(&self) -> bool {
         self.scene.is_some_and(Scene::is_panel)
     }
@@ -686,6 +709,7 @@ impl App {
             Hit::TimerReset => self.model.countdown.reset(),
             Hit::WatchToggle => self.model.stopwatch.toggle(now),
             Hit::WatchReset => self.model.stopwatch.reset(),
+            Hit::Mic => self.toggle_mic(),
             Hit::Tab(tab) => self.send(Event::SelectTab(tab)),
             Hit::Volume => {
                 if let Some(audio) = &self.audio {
@@ -983,8 +1007,13 @@ impl App {
         }
         self.apply_cards_config();
         settings::set_autostart(self.cfg.autostart);
-        if !self.tray.set_hotkey(&self.cfg.hotkey) {
-            self.tray.notify(&self.cfg.hotkey, strings().hotkey_in_use);
+        self.model.mic_on = !self.cfg.mic_hotkey.is_empty();
+        if self.model.mic_on != self.mic.is_some() {
+            self.mic = self.model.mic_on.then(|| Mic::new().ok()).flatten();
+            self.read_mic();
+        }
+        for keys in self.tray.set_hotkeys([(HOTKEY_TOGGLE, &self.cfg.hotkey), (HOTKEY_MIC, &self.cfg.mic_hotkey)]) {
+            self.tray.notify(keys, strings().hotkey_in_use);
         }
         if self.needs_foreground() != self.fullscreen.is_some() {
             self.fullscreen = self.needs_foreground().then(|| fullscreen::Watch::new(self.hwnd));

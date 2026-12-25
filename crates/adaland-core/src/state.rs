@@ -21,6 +21,7 @@ pub enum Flash {
     Device,
     LowBattery,
     Timer,
+    Mic,
     Brightness,
     Volume,
 }
@@ -29,6 +30,7 @@ impl Flash {
     pub fn duration_ms(self) -> u64 {
         match self {
             Self::Volume | Self::Brightness => 1200,
+            Self::Mic => 1500,
             Self::Power => 2500,
             Self::Media => 3600,
             Self::Device | Self::LowBattery => 3800,
@@ -43,7 +45,7 @@ impl Flash {
             Self::Power | Self::Device => 1,
             Self::LowBattery => 2,
             Self::Timer => 3,
-            Self::Brightness | Self::Volume => 4,
+            Self::Mic | Self::Brightness | Self::Volume => 4,
         }
     }
 
@@ -54,7 +56,7 @@ impl Flash {
 
     /// A level changes while the user looks elsewhere, so it ignores the pointer.
     fn opens_on_hover(self) -> bool {
-        !matches!(self, Self::Brightness | Self::Volume)
+        !matches!(self, Self::Mic | Self::Brightness | Self::Volume)
     }
 
     fn is_on(self, cfg: &Config) -> bool {
@@ -64,6 +66,7 @@ impl Flash {
             Self::Device => cfg.headphone_flash,
             Self::Brightness => cfg.brightness_flash,
             Self::Volume => cfg.volume_flash != VolumeFlash::Off,
+            Self::Mic => !cfg.mic_hotkey.is_empty(),
             Self::Timer => true,
         }
     }
@@ -507,6 +510,19 @@ mod tests {
         i.handle(Event::Tick, 3600, &cfg);
         assert_eq!(i.state(), State::ThinLine);
         assert_eq!(i.next_deadline(), None);
+    }
+
+    #[test]
+    fn mic_flash_needs_the_shortcut() {
+        let (mut i, mut cfg) = setup();
+        i.handle(Event::Flash(Flash::Mic), 0, &cfg);
+        assert_eq!(i.state(), State::ThinLine);
+        cfg.mic_hotkey = "Ctrl+Alt+M".into();
+        i.handle(Event::Flash(Flash::Timer), 0, &cfg);
+        i.handle(Event::Flash(Flash::Mic), 10, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Mic));
+        i.handle(Event::Tick, 1510, &cfg);
+        assert_eq!(i.state(), State::Flash(Flash::Timer), "the end of the timer still comes");
     }
 
     #[test]

@@ -52,6 +52,10 @@ pub enum Msg {
     Cover(Option<Cover>),
     Volume(Volume),
     AudioDeviceChanged,
+    /// The shortcut of the microphone.
+    MicKey,
+    MicChanged,
+    MicDeviceChanged,
     /// Any sound endpoint: id, and whether it can play now.
     Endpoint(String, bool),
     Headset(Headset),
