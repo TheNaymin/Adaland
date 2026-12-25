@@ -109,6 +109,8 @@ pub struct Config {
     pub external_messages: bool,
     pub timer_minutes: u32,
     pub timer_sound: bool,
+    pub pomodoro_minutes: u32,
+    pub pomodoro_break_minutes: u32,
     pub hotkey: String,
     /// Mutes the microphone. Empty: Adaland does not look at the microphone.
     pub mic_hotkey: String,
@@ -150,6 +152,8 @@ impl Default for Config {
             external_messages: false,
             timer_minutes: 5,
             timer_sound: true,
+            pomodoro_minutes: 25,
+            pomodoro_break_minutes: 5,
             hotkey: "Alt+H".to_string(),
             mic_hotkey: String::new(),
             autostart: false,
@@ -241,6 +245,11 @@ external_messages = false
 # Default timer length in minutes (1-180), and a sound when it ends.
 timer_minutes = 5
 timer_sound = true
+
+# Pomodoro button of the timer: minutes of work (1-180) and of a break (1-60).
+# After four times work the break is three times as long.
+pomodoro_minutes = 25
+pomodoro_break_minutes = 5
 
 # Global hotkey, e.g. "Alt+H" or "Ctrl+Shift+F5". Empty string turns it off.
 hotkey = "Alt+H"
@@ -656,6 +665,8 @@ fn apply(cfg: &mut Config, key: &str, v: &Value, notes: &mut Vec<String>) -> Res
         "headphone_flash" => cfg.headphone_flash = bool_of(v)?,
         "external_messages" => cfg.external_messages = bool_of(v)?,
         "timer_minutes" => cfg.timer_minutes = int_of(v, 1, 180, notes)?,
+        "pomodoro_minutes" => cfg.pomodoro_minutes = int_of(v, 1, 180, notes)?,
+        "pomodoro_break_minutes" => cfg.pomodoro_break_minutes = int_of(v, 1, 60, notes)?,
         "timer_sound" => cfg.timer_sound = bool_of(v)?,
         "hotkey" => cfg.hotkey = hotkey_of(v)?,
         "mic_hotkey" => cfg.mic_hotkey = hotkey_of(v)?,

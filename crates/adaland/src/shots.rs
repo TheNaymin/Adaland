@@ -9,6 +9,7 @@ use adaland_core::layout::{Hit, Scene, shape};
 use adaland_core::media::Timeline;
 use adaland_core::state::{Flash, Tab};
 use adaland_core::store::Origin;
+use adaland_core::timer::Pomodoro;
 use windows::Win32::Foundation::{GENERIC_WRITE, HMODULE};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -169,7 +170,14 @@ pub fn run(folder: &str) -> Result<()> {
             shot(name, Scene::Flash(Flash::Mic), None, &model)?;
             shot(&format!("tools-{name}"), Scene::Tools, Some(Hit::Mic), &model)?;
         }
-        model.mic_on = false;
+        (model.awake, model.pomodoro) = (true, Some(Pomodoro::new()));
+        shot("tools-pomodoro", Scene::Tools, Some(Hit::Awake), &model)?;
+        model.pomodoro.as_mut().unwrap().end_phase();
+        model.countdown.toggle(0);
+        shot("tools-break", Scene::Tools, Some(Hit::Pomodoro), &model)?;
+        shot("timer-break", Scene::Flash(Flash::Timer), None, &model)?;
+        model.countdown.reset();
+        (model.awake, model.pomodoro, model.mic_on) = (false, None, false);
         for (name, text) in [("message", "Derleme bitti: 157 test geçti"), ("message-long", &"Uzun bir ileti ".repeat(6)[..80])] {
             model.message = Some(text.into());
             shot(name, Scene::Flash(Flash::Message), None, &model)?;

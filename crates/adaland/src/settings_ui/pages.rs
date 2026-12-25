@@ -122,6 +122,7 @@ fn general(cfg: &Config, extra: &Extra) -> Vec<Item> {
         (t("Double click", "Çift tıklama"), "double-click", ExpandOn::DoubleClick),
     ]);
     let delay = (0, 2000, 20);
+    let long = t("Every fourth break is three times as long", "Her dördüncü mola üç kat uzundur");
     let full = t("The island stays away from games and videos", "Oyun ve video sırasında ada görünmez");
     vec![
         switch("autostart", t("Start with Windows", "Windows ile başla"), "", cfg.autostart),
@@ -132,6 +133,8 @@ fn general(cfg: &Config, extra: &Extra) -> Vec<Item> {
         slider("close_delay_ms", t("Delay before it closes", "Kapanma gecikmesi"), "", cfg.close_delay_ms, delay, "ms"),
         switch("hide_in_fullscreen", t("Hide in full screen", "Tam ekranda gizle"), full, cfg.hide_in_fullscreen),
         slider("timer_minutes", t("Timer", "Sayaç süresi"), "", cfg.timer_minutes, (1, 180, 1), t("min", "dk")),
+        slider("pomodoro_minutes", t("Pomodoro: work", "Pomodoro: çalışma"), "", cfg.pomodoro_minutes, (5, 90, 5), t("min", "dk")),
+        slider("pomodoro_break_minutes", t("Pomodoro: break", "Pomodoro: mola"), long, cfg.pomodoro_break_minutes, (1, 30, 1), t("min", "dk")),
         switch("timer_sound", t("Sound at the end of the timer", "Sayaç bitince ses çal"), "", cfg.timer_sound),
     ]
 }

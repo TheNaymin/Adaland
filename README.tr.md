@@ -27,7 +27,8 @@ Ana hedef düşük kaynak kullanımıdır. Release sürümde ölçülen değerle
 | Medya | Başlık, kapak, oynat/duraklat, ilerleme çubuğu, oynatıcı değiştirme |
 | Ses ve parlaklık | Ses ve parlaklık değişince ada gösterir |
 | Pil ve kulaklık | Şarj, düşük pil ve kulaklık bağlantı mesajları |
-| Zamanlayıcı | Zamanlayıcı ve kronometre |
+| Zamanlayıcı | Zamanlayıcı, kronometre ve pomodoro |
+| Uyanık tutma | Bir düğme ve tepsi menüsü ekranı açık tutar |
 | Mikrofon | Bir kısayol onu bütün programlarda sessize alır. Kısayolu seçene kadar kapalıdır |
 | Hızlı başlatma | 3 yuva |
 | Pano geçmişi | Metin, bağlantı ve resim. Varsayılan olarak kapalı |
@@ -122,7 +123,7 @@ Taşınabilir sürüm: "Windows ile başla" seçeneğini kapat, sonra program kl
 
 ## Durum
 
-- Sürüm: 1.2.0.
+- Sürüm: 1.3.0.
 - Yalnızca Windows 11.
 
 ## Lisans

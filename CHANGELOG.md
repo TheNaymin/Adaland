@@ -6,6 +6,13 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
+### Added
+
+- Keep the screen on: a button on the tools tab and an entry in the tray menu. It ends with Adaland and is never saved.
+- Pomodoro for the timer: 25 minutes of work, 5 minutes of break, a long break after four times. A break starts by itself, work waits for you. Both lengths are in the settings.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added
@@ -58,7 +65,8 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/TheNaymin/Adaland/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/TheNaymin/Adaland/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/TheNaymin/Adaland/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/TheNaymin/Adaland/compare/v1.0.0...v1.0.1

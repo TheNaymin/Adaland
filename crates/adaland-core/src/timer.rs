@@ -122,6 +122,70 @@ impl Countdown {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Work,
+    Break,
+    LongBreak,
+}
+
+/// Order of work and breaks. The countdown measures the time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pomodoro {
+    phase: Phase,
+    /// Finished work phases of this round.
+    done: u32,
+}
+
+impl Pomodoro {
+    /// Work phases before the long break.
+    pub const ROUND: u32 = 4;
+    const LONG_BREAK: u32 = 3;
+
+    pub fn new() -> Self {
+        Self { phase: Phase::Work, done: 0 }
+    }
+
+    pub fn phase(&self) -> Phase {
+        self.phase
+    }
+
+    /// Number of this work phase, or of the one before this break.
+    pub fn number(&self) -> u32 {
+        self.done + (self.phase == Phase::Work) as u32
+    }
+
+    /// The phase is over.
+    pub fn end_phase(&mut self) -> Phase {
+        self.phase = match self.phase {
+            Phase::Work => {
+                self.done += 1;
+                if self.done == Self::ROUND { Phase::LongBreak } else { Phase::Break }
+            }
+            Phase::Break => Phase::Work,
+            Phase::LongBreak => {
+                self.done = 0;
+                Phase::Work
+            }
+        };
+        self.phase
+    }
+
+    pub fn minutes(&self, work: u32, rest: u32) -> u32 {
+        match self.phase {
+            Phase::Work => work,
+            Phase::Break => rest,
+            Phase::LongBreak => rest * Self::LONG_BREAK,
+        }
+    }
+}
+
+impl Default for Pomodoro {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Stopwatch {
     /// Elapsed ms before the current run.
@@ -172,6 +236,32 @@ mod tests {
     use super::*;
 
     const S: u64 = 1000;
+
+    #[test]
+    fn pomodoro_round() {
+        let mut p = Pomodoro::new();
+        let mut seen = Vec::new();
+        for _ in 0..9 {
+            seen.push((p.phase(), p.number(), p.minutes(25, 5)));
+            p.end_phase();
+        }
+        let (w, b) = (Phase::Work, Phase::Break);
+        let round = [(w, 1, 25), (b, 1, 5), (w, 2, 25), (b, 2, 5), (w, 3, 25), (b, 3, 5), (w, 4, 25), (Phase::LongBreak, 4, 15)];
+        assert_eq!(seen[..8], round);
+        assert_eq!(seen[8], (w, 1, 25), "a new round");
+    }
+
+    #[test]
+    fn a_long_sleep_ends_one_phase_only() {
+        let mut c = Countdown::new(25);
+        c.toggle(0);
+        let late = 10 * 3600 * S;
+        assert!(c.poll(late));
+        c.set_length(5);
+        c.toggle(late);
+        assert!(!c.poll(late));
+        assert_eq!(c.remaining_ms(late), 5 * MIN_MS);
+    }
 
     #[test]
     fn idle_length_and_adjust() {

@@ -23,6 +23,8 @@ pub mod icon {
     pub const MIC: &str = "\u{E720}";
     pub const MIC_OFF: &str = "\u{F781}";
     pub const MESSAGE: &str = "\u{E8BD}";
+    pub const AWAKE: &str = "\u{EC32}";
+    pub const POMODORO: &str = "\u{E8EE}";
     pub const MUSIC: &str = "\u{E8D6}";
     pub const APPS: &str = "\u{E71D}";
     pub const ADD: &str = "\u{E710}";
