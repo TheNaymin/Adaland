@@ -30,9 +30,9 @@ Ana hedef düşük kaynak kullanımıdır. Release sürümde ölçülen değerle
 | Zamanlayıcı | Zamanlayıcı, kronometre ve pomodoro |
 | Uyanık tutma | Bir düğme ve tepsi menüsü ekranı açık tutar |
 | Mikrofon | Bir kısayol onu bütün programlarda sessize alır. Kısayolu seçene kadar kapalıdır |
-| USB sÃ¼rÃ¼cÃ¼ler | SÃ¼rÃ¼cÃ¼ hazÄ±r olunca bildirir, tepsi menÃ¼sÃ¼nden Ã§Ä±karÄ±r. VarsayÄ±lan olarak kapalÄ± |
-| Ses karÄ±ÅŸtÄ±rÄ±cÄ± | Her program iÃ§in ses dÃ¼zeyi ve sessize alma, ses dÃ¼ÄŸmesinin altÄ±nda |
-| Ä°ndirmeler | Biten indirmeler bÄ±rakma rafÄ±na eklenir. VarsayÄ±lan olarak kapalÄ± |
+| USB sürücüler | Sürücü hazır olunca bildirir, tepsi menüsünden çıkarır. Varsayılan olarak kapalı |
+| Ses karıştırıcı | Her program için ses düzeyi ve sessize alma, ses düğmesinin altında |
+| İndirmeler | Biten indirmeler bırakma rafına eklenir. Varsayılan olarak kapalı |
 | Hızlı başlatma | 3 yuva |
 | Pano geçmişi | Metin, bağlantı ve resim. Varsayılan olarak kapalı |
 | Bırakma rafı | Dosya, metin, bağlantı veya resmi adaya bırak. Sonra dışarı sürükle |
