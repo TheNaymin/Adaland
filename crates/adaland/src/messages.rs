@@ -80,6 +80,8 @@ pub enum Msg {
     NotStored,
     DropHover(bool),
     Dropped(Dropped),
+    /// Path of a finished download.
+    Downloaded(String),
     /// The files of these records are gone.
     Missing(Vec<(Origin, u32)>),
     /// The record with this id is on the clipboard, or not.

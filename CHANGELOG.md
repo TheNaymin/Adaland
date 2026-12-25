@@ -6,6 +6,12 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-26
+
+### Added
+
+- Finished downloads can go to the shelf by themselves (`shelf_downloads`, off by default). Adaland watches only the names in your Downloads folder and never opens a file. Browsers that write to a temporary name work: Chrome, Edge, Firefox, Opera.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added
@@ -77,7 +83,8 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/TheNaymin/Adaland/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/TheNaymin/Adaland/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TheNaymin/Adaland/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TheNaymin/Adaland/compare/v1.2.0...v1.3.0

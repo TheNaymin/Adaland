@@ -26,6 +26,7 @@ use crate::audio::Audio;
 use crate::awake;
 use crate::clipboard::{self, Copied};
 use crate::clock::{self, now_ms, unix_ms};
+use crate::downloads;
 use crate::drives;
 use crate::fullscreen;
 use crate::headset;
@@ -42,7 +43,7 @@ use crate::power;
 use crate::render::Renderer;
 use crate::settings::{self, Watch};
 use crate::settings_ui;
-use crate::shelf;
+use crate::shelf::{self, Dropped};
 use crate::store::{self, Files, Vault};
 use crate::strings::strings;
 use crate::theme::{self, Palette};
@@ -108,6 +109,8 @@ pub struct App {
     copies_paused: bool,
     /// Exists while the shelf is on.
     drop_target: Option<shelf::Target>,
+    /// Exists while finished downloads go to the shelf.
+    downloads: Option<downloads::Watch>,
     /// Where the button went down on a card, in physical pixels.
     card_grip: Option<(usize, i32, i32)>,
     /// A record gets too old at this time.
@@ -182,6 +185,7 @@ impl App {
             copies: None,
             copies_paused: false,
             drop_target: None,
+            downloads: None,
             card_grip: None,
             store_at: None,
             devices: DeviceWatch::new(now_ms()),
@@ -513,6 +517,11 @@ impl App {
                     shelf::store(vault.files(), vault.list.reserve(), dropped);
                 }
             }
+            Msg::Downloaded(path) => {
+                if let Some(vault) = self.shelf.as_mut().filter(|_| self.downloads.is_some()) {
+                    shelf::store(vault.files(), vault.list.reserve(), Dropped::Download(path));
+                }
+            }
             Msg::Missing(missing) => {
                 for card in &mut self.model.cards.page {
                     card.missing |= missing.contains(&(card.origin, card.id));
@@ -784,9 +793,12 @@ impl App {
             Hit::TimerMore => self.adjust_timer(1),
             Hit::TimerToggle => self.model.countdown.toggle(now),
             Hit::TimerReset => {
-                self.model.pomodoro = self.model.pomodoro.take().map(|_| Pomodoro::new());
                 self.model.countdown.reset();
-                self.model.countdown.set_length(self.timer_length());
+                // Without pomodoro the length that the user chose stays.
+                if self.model.pomodoro.is_some() {
+                    self.model.pomodoro = Some(Pomodoro::new());
+                    self.model.countdown.set_length(self.timer_length());
+                }
             }
             Hit::Pomodoro if !self.model.countdown.is_active() => {
                 self.model.pomodoro = self.model.pomodoro.is_none().then(Pomodoro::new);
@@ -1164,6 +1176,10 @@ impl App {
         self.listen_to_copies();
         if self.shelf.is_some() != self.drop_target.is_some() {
             self.drop_target = self.shelf.as_ref().and_then(|_| shelf::Target::new(self.hwnd).ok());
+        }
+        let watched = self.cfg.shelf_downloads && self.shelf.is_some();
+        if watched != self.downloads.is_some() {
+            self.downloads = watched.then(|| downloads::Watch::new().ok()).flatten();
         }
         self.tidy_store();
         self.load_cards();
