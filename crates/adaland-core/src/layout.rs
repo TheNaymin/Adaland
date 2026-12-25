@@ -77,6 +77,11 @@ impl Scene {
         })
     }
 
+    /// Only the island under the pointer shows this. The other monitors stay at rest.
+    pub fn is_for_one(self) -> bool {
+        self.is_panel() || self == Self::Drop
+    }
+
     pub fn is_panel(self) -> bool {
         matches!(self, Self::Media | Self::Launch | Self::Tools | Self::Cards | Self::Mixer)
     }

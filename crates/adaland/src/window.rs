@@ -1,7 +1,7 @@
 //! The island window: fixed size, always on top, never active. A window region
 //! cuts it to the visible island, so clicks beside the island reach other apps.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 
 use adaland_core::config::{Config, MonitorChoice, Position};
 use adaland_core::layout::{Rect, SURFACE_H, SURFACE_W, is_side};
@@ -13,7 +13,7 @@ use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::ABN_FULLSCREENAPP;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, Result, w};
+use windows::core::{BOOL, PCWSTR, Result, w};
 
 use crate::input::{HOTKEY_MIC, HOTKEY_TOGGLE, VolumeKey};
 use crate::messages::{Msg, WM_WAKE, push};
@@ -27,6 +27,21 @@ pub const WM_ERASE: u32 = WM_WAKE + 3;
 
 /// Explorer sends this to every window after it starts.
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+
+/// The window that has the pointer, or had it last.
+static POINTER_ON: AtomicIsize = AtomicIsize::new(0);
+
+/// The active island changed without the pointer. Its next move must tell again.
+pub fn set_pointer_on(hwnd: HWND) {
+    POINTER_ON.store(hwnd.0 as isize, Ordering::Relaxed);
+}
+
+/// `window` is the handle as a number, for the queue.
+pub fn pointer_on(window: isize) {
+    if POINTER_ON.swap(window, Ordering::Relaxed) != window {
+        push(Msg::PointerOn(window));
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
@@ -44,9 +59,16 @@ impl Placement {
     }
 }
 
+/// One place, or one on every monitor. The first is where the island starts.
+pub fn placements(cfg: &Config) -> Vec<Placement> {
+    let first = pick_monitor(cfg.monitor);
+    let others = if cfg.monitor == MonitorChoice::All { monitors() } else { Vec::new() };
+    let all = std::iter::once(first).chain(others.into_iter().filter(|m| *m != first));
+    all.map(|monitor| placement(cfg, monitor)).collect()
+}
+
 /// Middle of the selected screen edge.
-pub fn placement(cfg: &Config) -> Placement {
-    let monitor = pick_monitor(cfg.monitor);
+fn placement(cfg: &Config, monitor: HMONITOR) -> Placement {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let (mut dpi, mut dpi_y) = (96, 96);
     unsafe {
@@ -79,7 +101,7 @@ pub fn placement(cfg: &Config) -> Placement {
 fn pick_monitor(choice: MonitorChoice) -> HMONITOR {
     let primary = unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY) };
     match choice {
-        MonitorChoice::Primary => primary,
+        MonitorChoice::Primary | MonitorChoice::All => primary,
         MonitorChoice::Pointer => active_monitor(),
         MonitorChoice::Number(n) => monitors().get(n as usize - 1).copied().unwrap_or(primary),
     }
@@ -136,10 +158,35 @@ pub fn create(p: Placement) -> Result<HWND> {
         if RegisterClassW(&class) == 0 {
             return Err(windows::core::Error::from_thread());
         }
-        let ex = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-        let (w, h) = (p.w as i32, p.h as i32);
-        CreateWindowExW(ex, class.lpszClassName, w!("Adaland"), WS_POPUP, p.x, p.y, w, h, None, None, Some(instance), None)
+        // The same class for the windows of the other monitors would let `FindWindow` find those.
+        let mirror = WNDCLASSW { lpfnWndProc: Some(mirror_proc), lpszClassName: MIRROR, ..class };
+        if RegisterClassW(&mirror) == 0 {
+            return Err(windows::core::Error::from_thread());
+        }
+        let hwnd = open(class.lpszClassName, p)?;
+        set_pointer_on(hwnd);
+        Ok(hwnd)
     }
+}
+
+const MIRROR: PCWSTR = w!("AdalandMirror");
+
+/// The island of another monitor.
+pub fn create_mirror(p: Placement) -> Result<HWND> {
+    open(MIRROR, p)
+}
+
+fn open(class: PCWSTR, p: Placement) -> Result<HWND> {
+    let ex = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    let (w, h) = (p.w as i32, p.h as i32);
+    unsafe {
+        let instance: HINSTANCE = GetModuleHandleW(None)?.into();
+        CreateWindowExW(ex, class, w!("Adaland"), WS_POPUP, p.x, p.y, w, h, None, None, Some(instance), None)
+    }
+}
+
+pub fn destroy(hwnd: HWND) {
+    let _ = unsafe { DestroyWindow(hwnd) };
 }
 
 pub fn set_placement(hwnd: HWND, p: Placement) {
@@ -156,11 +203,11 @@ pub fn set_visible(hwnd: HWND, visible: bool) {
     let _ = unsafe { ShowWindow(hwnd, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
 }
 
-/// Pointer position in client pixels, also when it is outside of the window.
-pub fn pointer_position(p: Placement) -> (i32, i32) {
+/// On the screen.
+pub fn pointer_position() -> (i32, i32) {
     let mut at = POINT::default();
     let _ = unsafe { GetCursorPos(&mut at) };
-    (at.x - p.x, at.y - p.y)
+    (at.x, at.y)
 }
 
 /// Limits the window to `area` (DPI-independent units).
@@ -196,15 +243,22 @@ fn point(l: LPARAM) -> (i32, i32) {
     (l.0 as i16 as i32, (l.0 >> 16) as i16 as i32)
 }
 
-extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+/// Messages of the pointer. `None`: not one of them.
+fn pointer_message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
     let (x, y) = point(lp);
     match msg {
         WM_MOUSEMOVE => {
+            pointer_on(hwnd.0 as isize);
             ask_for_leave(hwnd);
             push(Msg::PointerMove(x, y));
         }
+        // It can come after the first move on another monitor.
+        WM_MOUSELEAVE if POINTER_ON.load(Ordering::Relaxed) != hwnd.0 as isize => {}
         WM_MOUSELEAVE => push(Msg::PointerLeave),
-        WM_LBUTTONDOWN => push(Msg::Down(x, y)),
+        WM_LBUTTONDOWN => {
+            pointer_on(hwnd.0 as isize);
+            push(Msg::Down(x, y));
+        }
         WM_LBUTTONUP => {
             // After a drag the pointer can be outside.
             ask_for_leave(hwnd);
@@ -216,7 +270,32 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
         }
         WM_CAPTURECHANGED => push(Msg::CaptureLost),
         WM_MOUSEWHEEL => push(Msg::Wheel((wp.0 >> 16) as i16 as i32)),
-        WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
+        WM_MOUSEACTIVATE => return Some(LRESULT(MA_NOACTIVATE as isize)),
+        _ => return None,
+    }
+    Some(LRESULT(0))
+}
+
+/// Everything else about the system comes to the main window already.
+extern "system" fn mirror_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(done) = pointer_message(hwnd, msg, wp, lp) {
+        return done;
+    }
+    match msg {
+        WM_DPICHANGED => push(Msg::DisplayChanged),
+        WM_SHELL_BAR if wp.0 as u32 == ABN_FULLSCREENAPP => push(Msg::ForegroundChanged),
+        // Only the main window ends the program.
+        WM_CLOSE => {}
+        _ => return unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
+    }
+    LRESULT(0)
+}
+
+extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(done) = pointer_message(hwnd, msg, wp, lp) {
+        return done;
+    }
+    match msg {
         WM_DPICHANGED | WM_DISPLAYCHANGE => push(Msg::DisplayChanged),
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => push(Msg::SettingsChanged),
         WM_TIMECHANGE => push(Msg::TimeChanged),

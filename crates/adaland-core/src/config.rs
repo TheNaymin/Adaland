@@ -45,6 +45,8 @@ pub enum MonitorChoice {
     Pointer,
     /// 1-9, counted left to right.
     Number(u8),
+    /// An island on every monitor.
+    All,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -226,7 +228,7 @@ hide_in_fullscreen = true
 # Screen edge: "top", "bottom", "left" or "right". "bottom" sits above the taskbar.
 position = "top"
 
-# Monitor: "primary", "pointer" (the monitor you work on) or a number 1-9 (counted left to right).
+# Monitor: "primary", "pointer" (the monitor you work on), "all" or a number 1-9 (counted left to right).
 monitor = "primary"
 
 # Volume display: "keys" shows it only after a volume key or the wheel.
@@ -622,7 +624,7 @@ fn apply(cfg: &mut Config, key: &str, v: &Value, notes: &mut Vec<String>) -> Res
         "monitor" => {
             cfg.monitor = match v {
                 Value::Int(_) => MonitorChoice::Number(int_of(v, 1, 9, notes)? as u8),
-                _ => choice(v, &[("primary", MonitorChoice::Primary), ("pointer", MonitorChoice::Pointer)]).map_err(|e| {
+                _ => choice(v, &[("primary", MonitorChoice::Primary), ("pointer", MonitorChoice::Pointer), ("all", MonitorChoice::All)]).map_err(|e| {
                     format!("{e} or a number 1-9")
                 })?,
             }
@@ -956,6 +958,7 @@ mod tests {
         assert_eq!(c.timer_minutes, 25);
         assert_eq!(one("position = 'left'").0.position, Position::Left);
         assert_eq!(one("position = 'right'").0.position, Position::Right);
+        assert_eq!(one("monitor = 'all'").0.monitor, MonitorChoice::All);
         assert_eq!(one("monitor = 'pointer'").0.monitor, MonitorChoice::Pointer);
         assert_eq!(one("monitor = 'primary'\nvolume_flash = 'off'").0.volume_flash, VolumeFlash::Off);
     }

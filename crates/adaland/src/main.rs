@@ -26,6 +26,7 @@ mod notify;
 mod player;
 mod power;
 mod render;
+mod screens;
 mod settings;
 mod settings_ui;
 #[cfg(debug_assertions)]

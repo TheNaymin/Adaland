@@ -23,7 +23,7 @@ The main goal is low resource use. Measured values in the release build:
 | Feature | Description |
 | --- | --- |
 | Island style | Thin line, floating or notch |
-| Position | Any screen edge, any monitor |
+| Position | Any screen edge, any monitor or all of them |
 | Media | Title, cover, play/pause, seek bar, switch player |
 | Volume and brightness | The island shows changes |
 | Battery and headphones | Charge, low battery and headphone connect messages |
@@ -126,7 +126,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-- Version: 1.6.1.
+- Version: 1.7.0.
 - Windows 11 only.
 
 ## License

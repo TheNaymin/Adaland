@@ -21,6 +21,7 @@ use crate::clipboard::{self, Give, record, store_png, store_text};
 use crate::images;
 use crate::messages::{Msg, post, push};
 use crate::store::{Files, Part};
+use crate::window;
 
 const URL: PCWSTR = w!("UniformResourceLocatorW");
 const FILE_LIST: PCWSTR = w!("FileGroupDescriptorW");
@@ -165,6 +166,7 @@ fn extract(data: &IDataObject) -> Option<Dropped> {
 
 #[implement(IDropTarget)]
 struct OnDrop {
+    window: isize,
     accepts: AtomicBool,
 }
 
@@ -186,6 +188,7 @@ impl IDropTarget_Impl for OnDrop_Impl {
         let accepts = !OWN_DRAG.load(Ordering::Relaxed) && data.as_ref().is_some_and(can_take);
         self.accepts.store(accepts, Ordering::Relaxed);
         if accepts {
+            window::pointer_on(self.window);
             push(Msg::DropHover(true));
         }
         self.answer(effect);
@@ -223,7 +226,7 @@ impl Target {
     pub fn new(hwnd: HWND) -> Result<Self> {
         unsafe {
             OleInitialize(None)?;
-            let target: IDropTarget = OnDrop { accepts: AtomicBool::new(false) }.into();
+            let target: IDropTarget = OnDrop { window: hwnd.0 as isize, accepts: AtomicBool::new(false) }.into();
             RegisterDragDrop(hwnd, &target).inspect_err(|_| OleUninitialize())?;
         }
         Ok(Self(hwnd))
@@ -417,7 +420,7 @@ mod tests {
             let _ = OleInitialize(None);
         }
         let data = data_object(&Give::Text("x".into()), Kind::Text).unwrap();
-        let target: IDropTarget = OnDrop { accepts: AtomicBool::new(false) }.into();
+        let target: IDropTarget = OnDrop { window: 0, accepts: AtomicBool::new(false) }.into();
         let (keys, at) = (MODIFIERKEYS_FLAGS(0), POINTL::default());
         let all = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
         let enter = |allowed: DROPEFFECT| {

@@ -20,15 +20,24 @@ pub struct Surface {
     pub scale: f32,
 }
 
-pub struct Renderer {
-    pub ctx: ID2D1DeviceContext,
+/// Picture of one window.
+struct Output {
     chain: IDXGISwapChain2,
     frame: HANDLE,
-    d2d: ID2D1Device,
-    dxgi: IDXGIDevice3,
-    _device: IDCompositionDevice,
+    /// `None` only during a change of the size.
+    bitmap: Option<ID2D1Bitmap1>,
+    scale: f32,
     _target: IDCompositionTarget,
     _visual: IDCompositionVisual,
+}
+
+/// One device for all windows: a second one would cost its memory again.
+pub struct Renderer {
+    pub ctx: ID2D1DeviceContext,
+    outputs: Vec<Output>,
+    d2d: ID2D1Device,
+    dxgi: IDXGIDevice3,
+    device: IDCompositionDevice,
 }
 
 impl Renderer {
@@ -40,7 +49,22 @@ impl Renderer {
                 D3D11_SDK_VERSION, Some(&mut d3d), None, None,
             )?;
             let dxgi: IDXGIDevice = d3d.unwrap().cast()?;
-            let factory: IDXGIFactory2 = dxgi.GetAdapter()?.GetParent()?;
+            let d2d: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+            let d2d = d2d.CreateDevice(&dxgi)?;
+            let ctx = d2d.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+            // ClearType needs an opaque background.
+            ctx.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            let device: IDCompositionDevice = DCompositionCreateDevice(&dxgi)?;
+            let mut this = Self { ctx, outputs: Vec::new(), d2d, dxgi: dxgi.cast()?, device };
+            this.add(hwnd, s)?;
+            Ok(this)
+        }
+    }
+
+    /// Adds a window. Its index is the number of windows before it.
+    pub fn add(&mut self, hwnd: HWND, s: Surface) -> Result<()> {
+        unsafe {
+            let factory: IDXGIFactory2 = self.dxgi.GetAdapter()?.GetParent()?;
             let desc = DXGI_SWAP_CHAIN_DESC1 {
                 Width: s.w,
                 Height: s.h,
@@ -54,50 +78,52 @@ impl Renderer {
                 Flags: FLAGS.0 as u32,
                 ..Default::default()
             };
-            let chain: IDXGISwapChain2 = factory.CreateSwapChainForComposition(&dxgi, &desc, None)?.cast()?;
+            let chain: IDXGISwapChain2 = factory.CreateSwapChainForComposition(&self.dxgi, &desc, None)?.cast()?;
             chain.SetMaximumFrameLatency(1)?;
 
-            let d2d: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
-            let d2d = d2d.CreateDevice(&dxgi)?;
-            let ctx = d2d.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
-            // ClearType needs an opaque background.
-            ctx.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-
-            let device: IDCompositionDevice = DCompositionCreateDevice(&dxgi)?;
-            let target = device.CreateTargetForHwnd(hwnd, true)?;
-            let visual = device.CreateVisual()?;
+            let target = self.device.CreateTargetForHwnd(hwnd, true)?;
+            let visual = self.device.CreateVisual()?;
             visual.SetContent(&chain)?;
             target.SetRoot(&visual)?;
-            device.Commit()?;
+            self.device.Commit()?;
 
+            let bitmap = Some(self.bitmap(&chain)?);
             let frame = chain.GetFrameLatencyWaitableObject();
-            let this = Self { ctx, chain, frame, d2d, dxgi: dxgi.cast()?, _device: device, _target: target, _visual: visual };
-            this.bind(s.scale)?;
-            Ok(this)
+            self.outputs.push(Output { chain, frame, bitmap, scale: s.scale, _target: target, _visual: visual });
         }
+        Ok(())
     }
 
-    /// Signals when the next frame can start. One signal allows one `present`.
-    pub fn frame_handle(&self) -> HANDLE {
-        self.frame
+    /// Forgets the windows from this index on.
+    pub fn truncate(&mut self, len: usize) {
+        unsafe { self.ctx.SetTarget(None) };
+        self.outputs.truncate(len);
     }
 
-    pub fn resize(&self, s: Surface) -> Result<()> {
+    /// Signals when the next frame of this window can start. One signal allows one `present`.
+    pub fn frame_handle(&self, index: usize) -> Option<HANDLE> {
+        self.outputs.get(index).map(|o| o.frame)
+    }
+
+    pub fn resize(&mut self, index: usize, s: Surface) -> Result<()> {
+        let Some(output) = self.outputs.get_mut(index) else { return Ok(()) };
+        output.scale = s.scale;
+        output.bitmap = None;
+        let chain = output.chain.clone();
         unsafe {
             // Every reference to the buffers must be gone first.
             self.ctx.SetTarget(None);
-            self.chain.ResizeBuffers(0, s.w, s.h, DXGI_FORMAT_UNKNOWN, FLAGS)?;
+            chain.ResizeBuffers(0, s.w, s.h, DXGI_FORMAT_UNKNOWN, FLAGS)?;
         }
-        self.bind(s.scale)
+        self.outputs[index].bitmap = Some(self.bitmap(&chain)?);
+        Ok(())
     }
 
-    fn bind(&self, scale: f32) -> Result<()> {
+    fn bitmap(&self, chain: &IDXGISwapChain2) -> Result<ID2D1Bitmap1> {
         unsafe {
-            let surface: IDXGISurface = self.chain.GetBuffer(0)?;
-            self.ctx.SetTarget(&self.ctx.CreateBitmapFromDxgiSurface(&surface, None)?);
-            self.ctx.SetDpi(96.0 * scale, 96.0 * scale);
+            let surface: IDXGISurface = chain.GetBuffer(0)?;
+            self.ctx.CreateBitmapFromDxgiSurface(&surface, None)
         }
-        Ok(())
     }
 
     /// Gives the caches of the last animation back. The next one fills them again.
@@ -108,18 +134,22 @@ impl Renderer {
         }
     }
 
-    pub fn frame(&self, draw: impl FnOnce() -> Result<()>) -> Result<()> {
+    pub fn frame(&self, index: usize, draw: impl FnOnce() -> Result<()>) -> Result<()> {
+        let Some(output) = self.outputs.get(index) else { return Ok(()) };
+        let Some(bitmap) = &output.bitmap else { return Ok(()) };
         unsafe {
+            self.ctx.SetTarget(bitmap);
+            self.ctx.SetDpi(96.0 * output.scale, 96.0 * output.scale);
             self.ctx.BeginDraw();
             let drawn = draw();
             self.ctx.EndDraw(None, None)?;
             drawn?;
-            self.chain.Present(1, DXGI_PRESENT(0)).ok()
+            output.chain.Present(1, DXGI_PRESENT(0)).ok()
         }
     }
 }
 
-impl Drop for Renderer {
+impl Drop for Output {
     fn drop(&mut self) {
         let _ = unsafe { CloseHandle(self.frame) };
     }
