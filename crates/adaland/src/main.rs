@@ -19,6 +19,7 @@ mod launch;
 mod media;
 mod messages;
 mod mic;
+mod mixer;
 mod model;
 mod notify;
 mod player;

@@ -98,6 +98,8 @@ pub enum Tab {
     Tools,
     /// Cards: the drop shelf and the clipboard history.
     Cards,
+    /// Volume of every program. Not in the row of tabs: its button is under the volume.
+    Mixer,
 }
 
 impl Tab {
@@ -110,7 +112,8 @@ impl Tab {
 
     fn step(self, forward: bool, tabs: &[Self]) -> Self {
         let count = tabs.len();
-        tabs[(self as usize + if forward { 1 } else { count - 1 }) % count]
+        let at = tabs.iter().position(|&t| t == self).unwrap_or(0);
+        tabs[(at + if forward { 1 } else { count - 1 }) % count]
     }
 }
 
@@ -148,6 +151,8 @@ pub enum Event {
 pub struct Island {
     state: State,
     tab: Tab,
+    /// The tab before the mixer. The mixer goes back to it.
+    before_mixer: Tab,
     inside: bool,
     dragging: bool,
     fullscreen: bool,
@@ -170,6 +175,7 @@ impl Island {
         Self {
             state: resting(cfg),
             tab: Tab::Media,
+            before_mixer: Tab::Media,
             inside: false,
             dragging: false,
             fullscreen: false,
@@ -255,11 +261,17 @@ impl Island {
             Event::Wheel(steps) => {
                 if self.state == State::Expanded && steps != 0 && now >= self.tab_locked_until {
                     // Down goes forward, as in a list.
+                    self.leave_mixer();
                     self.tab = self.tab.step(steps < 0, Tab::enabled(has_cards(cfg)));
                     self.tab_locked_until = now + TAB_SWITCH_MS;
                 }
             }
-            Event::SelectTab(tab) => self.tab = tab,
+            // A second click on its button closes the mixer.
+            Event::SelectTab(Tab::Mixer) if self.tab == Tab::Mixer => self.leave_mixer(),
+            Event::SelectTab(tab) => {
+                self.before_mixer = self.tab;
+                self.tab = tab;
+            }
             Event::Flash(flash) => self.flash(flash, now, cfg),
             Event::FlashGone(flash) => {
                 match flash {
@@ -295,6 +307,9 @@ impl Island {
                 self.visibility_changed(now, cfg);
             }
             Event::ConfigChanged => {
+                if self.before_mixer == Tab::Cards && !has_cards(cfg) {
+                    self.before_mixer = Tab::Media;
+                }
                 if self.tab == Tab::Cards && !has_cards(cfg) {
                     self.tab = Tab::Media;
                 }
@@ -361,10 +376,17 @@ impl Island {
         }
     }
 
+    fn leave_mixer(&mut self) {
+        if self.tab == Tab::Mixer {
+            self.tab = self.before_mixer;
+        }
+    }
+
     fn open(&mut self, now: u64) {
         if matches!(self.state, State::Expanded | State::Drop | State::Hidden) {
             return;
         }
+        self.leave_mixer();
         match self.state {
             State::Flash(Flash::Timer) => self.tab = Tab::Tools,
             State::Flash(Flash::Media) => self.tab = Tab::Media,
@@ -578,6 +600,26 @@ mod tests {
         assert_eq!(i.state(), State::Flash(Flash::Drive), "a click must reach it");
         i.handle(Event::FlashGone(Flash::Drive), 300, &cfg);
         assert_eq!(i.state(), State::ThinLine);
+    }
+
+    #[test]
+    fn the_mixer_goes_back() {
+        let (mut i, mut cfg) = opened_at_40();
+        i.handle(Event::SelectTab(Tab::Tools), 100, &cfg);
+        i.handle(Event::SelectTab(Tab::Mixer), 200, &cfg);
+        assert_eq!(i.tab(), Tab::Mixer);
+        i.handle(Event::SelectTab(Tab::Mixer), 300, &cfg);
+        assert_eq!(i.tab(), Tab::Tools);
+        i.handle(Event::SelectTab(Tab::Mixer), 400, &cfg);
+        i.handle(Event::Wheel(-1), 500, &cfg);
+        assert_eq!(i.tab(), Tab::Cards, "the one after the tools");
+        i.handle(Event::SelectTab(Tab::Mixer), 1000, &cfg);
+        (cfg.shelf, cfg.clipboard) = (false, false);
+        i.handle(Event::ConfigChanged, 1100, &cfg);
+        i.handle(Event::Pointer(false), 1200, &cfg);
+        i.handle(Event::Tick, 1300, &cfg);
+        i.handle(Event::Click, 1400, &cfg);
+        assert_eq!((i.state(), i.tab()), (State::Expanded, Tab::Media), "a closed mixer does not come back");
     }
 
     #[test]

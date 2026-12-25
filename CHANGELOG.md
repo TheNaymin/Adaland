@@ -6,6 +6,12 @@ Versions follow [Semantic Versioning](https://semver.org/): minor versions add f
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-25
+
+### Added
+
+- Mixer: the button under the volume shows the volume of every program. The wheel changes it, a click on the icon mutes it. Its sound objects exist only while it is open.
+
 ## [1.4.0] - 2026-12-25
 
 ### Added
@@ -71,7 +77,8 @@ First public release.
 - Portable mode: a `portable` file next to `adaland.exe` keeps settings and records in `data`.
 - Installer without administrator rights, and a portable zip.
 
-[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/TheNaymin/Adaland/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/TheNaymin/Adaland/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TheNaymin/Adaland/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TheNaymin/Adaland/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/TheNaymin/Adaland/compare/v1.1.0...v1.2.0

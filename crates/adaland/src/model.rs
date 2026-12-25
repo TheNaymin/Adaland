@@ -49,6 +49,15 @@ pub struct Volume {
     pub muted: bool,
 }
 
+/// One program in the mixer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppVolume {
+    /// Empty for the sounds of Windows.
+    pub path: String,
+    pub name: String,
+    pub volume: Volume,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Headset {
     /// Equal for all endpoints of one device.
@@ -133,6 +142,8 @@ pub struct Model {
     pub seek_preview: Option<f32>,
     /// `None` without an output device.
     pub volume: Option<Volume>,
+    /// Filled while the mixer is open.
+    pub apps: Vec<AppVolume>,
     /// The microphone button is there.
     pub mic_on: bool,
     /// `None` without a microphone.
@@ -164,6 +175,7 @@ impl Model {
             track: None,
             seek_preview: None,
             volume: None,
+            apps: Vec::new(),
             mic_on: false,
             mic_muted: None,
             slots: Default::default(),
@@ -200,7 +212,7 @@ impl Model {
             has_shelf: c.shelf_on,
             offer: c.offers_clipboard(),
         };
-        Facts { media: self.media_facts(), has_cards: c.shelf_on || c.clipboard_on, has_mic: self.mic_on, cards }
+        Facts { media: self.media_facts(), has_cards: c.shelf_on || c.clipboard_on, has_mic: self.mic_on, apps: self.apps.len(), cards }
     }
 
     pub fn media_facts(&self) -> MediaFacts {
