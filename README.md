@@ -126,7 +126,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-- Version: 1.6.0.
+- Version: 1.6.1.
 - Windows 11 only.
 
 ## License

@@ -126,7 +126,7 @@ Taşınabilir sürüm: "Windows ile başla" seçeneğini kapat, sonra program kl
 
 ## Durum
 
-- Sürüm: 1.6.0.
+- Sürüm: 1.6.1.
 - Yalnızca Windows 11.
 
 ## Lisans
