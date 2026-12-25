@@ -23,7 +23,7 @@ use windows::Win32::System::Com::*;
 use windows::core::{HSTRING, Interface, Result};
 
 use crate::clock;
-use crate::model::{Card, CardKind, Model, Pixels, Track, Volume};
+use crate::model::{AppVolume, Card, CardKind, Model, Pixels, Track, Volume};
 use crate::theme;
 use crate::view::{Frame, View};
 
@@ -202,6 +202,16 @@ pub fn run(folder: &str) -> Result<()> {
             (model.cards.clipboard_on, model.cards.page, model.cards.count) = (on, page, count);
             shot(name, Scene::Cards, Some(hover), &model)?;
         }
+        shot("mixer-empty", Scene::Mixer, None, &model)?;
+        let app = |name: &str, level, muted| AppVolume { path: String::new(), name: name.into(), volume: Volume { level, muted } };
+        model.apps = vec![
+            app("YouTube Music for Desktop", 0.8, false),
+            app("Discord", 1.0, false),
+            app("Helium", 0.35, true),
+            app("Windows sesleri", 0.0, false),
+        ];
+        shot("mixer", Scene::Mixer, Some(Hit::AppMute(1)), &model)?;
+        model.apps.clear();
         shot("drop", Scene::Drop, None, &model)?;
         let track = model.track.clone();
         model.track.as_mut().unwrap().timeline = None;

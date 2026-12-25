@@ -141,6 +141,7 @@ impl Painter<'_> {
             Scene::Launch => self.launch(),
             Scene::Tools => self.tools(),
             Scene::Cards => self.cards(),
+            Scene::Mixer => self.mixer(),
             Scene::Drop => self.drop_place(),
             Scene::Flash(Flash::Media) => self.track(),
             Scene::Flash(Flash::Volume) => self.volume(),
@@ -475,6 +476,25 @@ impl Painter<'_> {
         }
     }
 
+    fn mixer(&self) {
+        self.common(Scene::Mixer);
+        if self.model.apps.is_empty() {
+            self.empty(icon::MIXER, strings().no_sound, strings().no_sound_hint);
+        }
+        for (i, app) in self.model.apps.iter().enumerate().take(MAX_APPS) {
+            let (row, v) = (app_row(i), app.volume);
+            if [Some(Hit::AppVolume(i)), Some(Hit::AppMute(i))].contains(&self.f.hover) {
+                self.fill(self.at(row.area), 9.0, self.colors.card);
+            }
+            self.feedback(Hit::AppMute(i), self.at(row.mute), 14.0);
+            let (c, bar) = if v.muted { (self.colors.dim, self.colors.dim) } else { (self.colors.text, self.colors.accent) };
+            self.text(volume_icon(v), &self.canvas.icon, Align::Center, self.at(row.mute), c);
+            self.text(&app.name, &self.canvas.body, Align::Left, self.at(row.name), c);
+            self.bar(self.at(row.bar), v.level, bar);
+            self.text(&percent(v), &self.canvas.caption, Align::Right, self.at(row.number), self.colors.dim);
+        }
+    }
+
     fn drop_place(&self) {
         let at = |x, y, w, h| self.at(Rect::new(x, y, w, h));
         let r = at(8.0, 8.0, 624.0, 96.0);
@@ -553,6 +573,9 @@ impl Painter<'_> {
             let label = Rect { y: r.y + 29.0, h: 18.0, ..r };
             self.text(&percent(v), &self.canvas.caption, Align::Center, label, self.colors.dim);
         }
+        if let Some(r) = mixer_button(panel_h) {
+            self.lamp(Hit::Tab(Tab::Mixer), r, icon::MIXER, scene == Scene::Mixer, true);
+        }
         let has_cards = self.model.facts().has_cards;
         for &tab in Tab::enabled(has_cards) {
             let (owner, glyph) = match tab {
@@ -560,6 +583,7 @@ impl Painter<'_> {
                 Tab::Launch => (Scene::Launch, icon::APPS),
                 Tab::Tools => (Scene::Tools, icon::TIMER),
                 Tab::Cards => (Scene::Cards, icon::CARDS),
+                Tab::Mixer => (Scene::Mixer, icon::MIXER),
             };
             let r = at(tab_button(tab, panel_h, has_cards));
             self.feedback(Hit::Tab(tab), r, 8.0);

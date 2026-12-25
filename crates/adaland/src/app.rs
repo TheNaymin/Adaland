@@ -34,6 +34,7 @@ use crate::launch;
 use crate::media::Media;
 use crate::messages::{self, Msg};
 use crate::mic::Mic;
+use crate::mixer::Mixer;
 use crate::model::{Card, CardKind, Cover, Model, Track, Volume};
 use crate::notify;
 use crate::player;
@@ -90,6 +91,8 @@ pub struct App {
     audio: Option<Audio>,
     tray: Tray,
     mic: Option<Mic>,
+    /// Exists while the mixer is on the screen.
+    mixer: Option<Mixer>,
     /// USB drives for the tray menu. Empty while that feature is off.
     drives: Vec<UsbDisk>,
     /// These exist only while a setting needs them.
@@ -168,6 +171,7 @@ impl App {
             audio: Audio::new().ok(),
             tray: Tray::new(hwnd),
             mic: None,
+            mixer: None,
             drives: Vec::new(),
             power: None,
             media_keys: false,
@@ -434,6 +438,9 @@ impl App {
                     self.model.volume = audio.read();
                     self.dirty |= self.scene != Some(Scene::Line);
                 }
+                if self.mixer.is_some() {
+                    self.open_mixer();
+                }
             }
             Msg::VolumesChanged(letters, came) if self.cfg.usb_drives => drives::scan(if came { letters } else { 0 }),
             Msg::VolumesChanged(..) => {}
@@ -517,7 +524,10 @@ impl App {
                 for (slot, _) in self.model.slots.iter_mut().zip(&self.cfg.quick_launch).filter(|(_, t)| **t == target) {
                     *slot = Some(name.clone());
                 }
-                self.dirty |= self.scene == Some(Scene::Launch);
+                for app in self.model.apps.iter_mut().filter(|a| a.path == target) {
+                    app.name = name.clone();
+                }
+                self.dirty |= matches!(self.scene, Some(Scene::Launch | Scene::Mixer));
             }
             Msg::Track(track) => self.track_changed(track),
             Msg::Cover(pixels) => {
@@ -536,6 +546,9 @@ impl App {
         self.wheel += delta;
         let steps = self.wheel / WHEEL_DELTA as i32;
         self.wheel %= WHEEL_DELTA as i32;
+        if let Some(Hit::AppVolume(i) | Hit::AppMute(i)) = self.hover {
+            return self.change_app(i, |mixer| mixer.change(i, steps));
+        }
         match &self.audio {
             Some(audio) if steps != 0 && self.hover == Some(Hit::Volume) => audio.change(steps),
             _ if self.hover == Some(Hit::TimerDigits) => self.adjust_timer(steps),
@@ -717,6 +730,24 @@ impl App {
         self.send(Event::VolumeChanged);
     }
 
+    fn open_mixer(&mut self) {
+        self.mixer = Mixer::open().ok();
+        self.model.apps = self.mixer.as_ref().map(Mixer::read).unwrap_or_default();
+        if let Some(mixer) = &self.mixer {
+            launch::load_names(&mixer.paths());
+        }
+        self.dirty = true;
+        self.update_hover();
+    }
+
+    fn change_app(&mut self, index: usize, change: impl FnOnce(&Mixer) -> Option<Volume>) {
+        let new = self.mixer.as_ref().and_then(change);
+        if let (Some(app), Some(volume)) = (self.model.apps.get_mut(index), new) {
+            app.volume = volume;
+            self.dirty = true;
+        }
+    }
+
     fn show_drive(&mut self, disk: UsbDisk, out: bool) {
         self.model.drive = Some((disk, out));
         self.dirty = true;
@@ -764,6 +795,7 @@ impl App {
             Hit::Awake => self.toggle_awake(),
             Hit::WatchToggle => self.model.stopwatch.toggle(now),
             Hit::WatchReset => self.model.stopwatch.reset(),
+            Hit::AppMute(i) => self.change_app(i, |mixer| mixer.toggle_mute(i)),
             Hit::Mic => self.toggle_mic(),
             Hit::Tab(tab) => self.send(Event::SelectTab(tab)),
             Hit::Volume => {
@@ -1196,6 +1228,8 @@ impl App {
         let scene = Scene::of(self.island.state(), self.island.tab());
         let Some(next) = scene else {
             if self.scene.take().is_some() {
+                self.mixer = None;
+                self.model.apps.clear();
                 window::set_visible(self.hwnd, false);
                 self.pointer = None;
                 self.hover = None;
@@ -1221,6 +1255,11 @@ impl App {
             self.motion.start_fade();
             self.media.watch_timeline(next == Scene::Media);
             self.load_cards();
+            if next == Scene::Mixer {
+                self.open_mixer();
+            } else {
+                self.mixer = None;
+            }
             if next == Scene::Launch && !self.cfg.quick_launch.is_empty() {
                 self.load_slot_icons();
             }
@@ -1279,6 +1318,9 @@ impl App {
             self.update_region();
             if scene != Scene::Launch {
                 self.clear_slot_icons();
+            }
+            if scene != Scene::Mixer {
+                self.model.apps.clear();
             }
             if !self.island.needs_message() {
                 self.model.message = None;

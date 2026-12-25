@@ -54,6 +54,7 @@ pub enum Scene {
     Launch,
     Tools,
     Cards,
+    Mixer,
     /// Place to drop something.
     Drop,
     Flash(Flash),
@@ -69,6 +70,7 @@ impl Scene {
             (State::Expanded, Tab::Launch) => Self::Launch,
             (State::Expanded, Tab::Tools) => Self::Tools,
             (State::Expanded, Tab::Cards) => Self::Cards,
+            (State::Expanded, Tab::Mixer) => Self::Mixer,
             (State::Drop, _) => Self::Drop,
             (State::Flash(flash), _) => Self::Flash(flash),
             (State::Hidden, _) => return None,
@@ -76,7 +78,7 @@ impl Scene {
     }
 
     pub fn is_panel(self) -> bool {
-        matches!(self, Self::Media | Self::Launch | Self::Tools | Self::Cards)
+        matches!(self, Self::Media | Self::Launch | Self::Tools | Self::Cards | Self::Mixer)
     }
 }
 
@@ -104,6 +106,8 @@ pub struct Facts {
     pub media: MediaFacts,
     pub has_cards: bool,
     pub has_mic: bool,
+    /// Programs in the mixer.
+    pub apps: usize,
     pub cards: CardFacts,
 }
 
@@ -131,7 +135,7 @@ pub fn shape(scene: Scene, cfg: &Config, media: MediaFacts) -> Shape {
         Scene::Idle if side => (44.0, SIDE_H),
         Scene::Idle => (200.0, 34.0),
         Scene::Media if !media.has_timeline => (PANEL_W, PANEL_H_SHORT),
-        Scene::Media | Scene::Launch | Scene::Tools | Scene::Cards | Scene::Drop => (PANEL_W, PANEL_H),
+        Scene::Media | Scene::Launch | Scene::Tools | Scene::Cards | Scene::Mixer | Scene::Drop => (PANEL_W, PANEL_H),
         Scene::Flash(Flash::Media) => (400.0, 64.0),
         Scene::Flash(Flash::Volume | Flash::Brightness) => (240.0, 36.0),
         Scene::Flash(Flash::Message) => (MESSAGE_W, 44.0),
@@ -189,6 +193,9 @@ pub enum Hit {
     Next,
     Seek,
     Volume,
+    /// Place in the mixer.
+    AppVolume(usize),
+    AppMute(usize),
     Tab(Tab),
     Slot(usize),
     TimerDigits,
@@ -303,6 +310,37 @@ pub fn volume_button(panel_h: f32) -> Rect {
     Rect::new(546.0, panel_h / 2.0 - 26.0, 44.0, 52.0)
 }
 
+/// Opens the mixer. The short panel has no room for it.
+pub fn mixer_button(panel_h: f32) -> Option<Rect> {
+    (panel_h >= PANEL_H).then_some(Rect::new(556.0, 84.0, 24.0, 24.0))
+}
+
+/// Most programs in the mixer.
+pub const MAX_APPS: usize = 6;
+
+/// One program: a mute button, the name, a bar and a number.
+#[derive(Debug, Clone, Copy)]
+pub struct AppRow {
+    /// The wheel changes the volume here.
+    pub area: Rect,
+    pub mute: Rect,
+    pub name: Rect,
+    pub bar: Rect,
+    pub number: Rect,
+}
+
+/// Two columns, first down and then to the right.
+pub fn app_row(index: usize) -> AppRow {
+    let (x, y) = (12.0 + (index / 3) as f32 * 264.0, 7.0 + (index % 3) as f32 * 33.0);
+    AppRow {
+        area: Rect::new(x, y, 258.0, 32.0),
+        mute: Rect::new(x + 2.0, y + 2.0, 28.0, 28.0),
+        name: Rect::new(x + 36.0, y, 102.0, 32.0),
+        bar: Rect::new(x + 144.0, y + 14.0, 74.0, 4.0),
+        number: Rect::new(x + 222.0, y, 30.0, 32.0),
+    }
+}
+
 /// Four buttons need less space on the short panel.
 pub fn tab_button(tab: Tab, panel_h: f32, has_cards: bool) -> Rect {
     let count = Tab::enabled(has_cards).len() as f32;
@@ -400,10 +438,15 @@ pub fn controls(scene: Scene, facts: Facts) -> Vec<(Rect, Hit)> {
         .chain(facts.has_mic.then_some((MIC, Hit::Mic)))
         .collect(),
         Scene::Cards => card_controls(facts.cards),
+        // The button is on its row, so it comes first.
+        Scene::Mixer => (0..facts.apps.min(MAX_APPS))
+            .flat_map(|i| [(app_row(i).mute, Hit::AppMute(i)), (app_row(i).area, Hit::AppVolume(i))])
+            .collect(),
         _ => return Vec::new(),
     };
     let panel_h = panel_height(scene, media);
     all.push((volume_button(panel_h), Hit::Volume));
+    all.extend(mixer_button(panel_h).map(|r| (r, Hit::Tab(Tab::Mixer))));
     let tabs = Tab::enabled(facts.has_cards).iter();
     all.extend(tabs.map(|&tab| (tab_button(tab, panel_h, facts.has_cards), Hit::Tab(tab))));
     all
@@ -437,7 +480,7 @@ mod tests {
     const POSITIONS: [Position; 4] = [Position::Top, Position::Bottom, Position::Left, Position::Right];
 
     fn scenes() -> Vec<Scene> {
-        let mut all = vec![Scene::Line, Scene::Idle, Scene::Media, Scene::Launch, Scene::Tools, Scene::Cards, Scene::Drop];
+        let mut all = vec![Scene::Line, Scene::Idle, Scene::Media, Scene::Launch, Scene::Tools, Scene::Cards, Scene::Mixer, Scene::Drop];
         all.extend(FLASHES.map(Scene::Flash));
         all
     }
@@ -518,13 +561,13 @@ mod tests {
             CardFacts { shown: 0, pages: 1, has_shelf: true, offer: true },
             CardFacts { shown: 5, pages: 2, has_shelf: false, offer: false },
         ];
-        for scene in [Scene::Media, Scene::Launch, Scene::Tools, Scene::Cards] {
+        for scene in [Scene::Media, Scene::Launch, Scene::Tools, Scene::Cards, Scene::Mixer] {
             for (i, media) in facts().into_iter().enumerate() {
-                let facts = Facts { media, has_cards: i % 2 == 0 || scene == Scene::Cards, has_mic: i % 2 == 0, cards: cards[i % 3] };
+                let facts = Facts { media, has_cards: i % 2 == 0 || scene == Scene::Cards, has_mic: i % 2 == 0, apps: 9, cards: cards[i % 3] };
                 let h = shape(scene, &Config::default(), media).h;
                 let mut all: Vec<Rect> = controls(scene, facts)
                     .into_iter()
-                    .filter(|(_, hit)| !matches!(hit, Hit::PinCard(_) | Hit::DeleteCard(_)))
+                    .filter(|(_, hit)| !matches!(hit, Hit::PinCard(_) | Hit::DeleteCard(_) | Hit::AppMute(_)))
                     .map(|(r, _)| r)
                     .collect();
                 if scene == Scene::Media {
@@ -555,7 +598,7 @@ mod tests {
     fn hits_follow_the_scene() {
         let media = MediaFacts { has_timeline: true, many_sessions: false };
         let cards = CardFacts { shown: 2, pages: 1, has_shelf: true, offer: false };
-        let facts = Facts { media, has_cards: true, has_mic: false, cards };
+        let facts = Facts { media, has_cards: true, has_mic: false, apps: 2, cards };
         let at = |scene, r: Rect| hit(scene, facts, r.x + r.w / 2.0, r.y + r.h / 2.0);
         let p = media_panel(media);
         assert_eq!(at(Scene::Media, p.play), Some(Hit::PlayPause));
@@ -565,6 +608,16 @@ mod tests {
         assert_eq!(at(Scene::Launch, volume_button(PANEL_H)), Some(Hit::Volume));
         assert_eq!(at(Scene::Tools, MIC), None, "the feature is off");
         assert_eq!(at(Scene::Idle, p.cover), None);
+        assert_eq!(at(Scene::Mixer, app_row(1).mute), Some(Hit::AppMute(1)));
+        assert_eq!(at(Scene::Mixer, app_row(1).bar), Some(Hit::AppVolume(1)));
+        assert_eq!(at(Scene::Mixer, app_row(2).bar), None, "there are only two");
+        assert_eq!(at(Scene::Tools, mixer_button(PANEL_H).unwrap()), Some(Hit::Tab(Tab::Mixer)));
+        for i in 0..MAX_APPS {
+            let row = app_row(i);
+            for part in [row.mute, row.name, row.bar, row.number] {
+                assert!(part.x >= row.area.x && part.right() <= row.area.right() && part.bottom() <= row.area.bottom());
+            }
+        }
         assert_eq!(hit(Scene::Media, facts, 2.0, 2.0), None);
         assert_eq!(at(Scene::Cards, card(1)), Some(Hit::Card(1)));
         assert_eq!(at(Scene::Cards, card_buttons(1)[0]), Some(Hit::PinCard(1)));

@@ -66,6 +66,9 @@ pub struct Strings {
     pub eject: &'static str,
     pub not_ejected: &'static str,
     pub not_ejected_hint: &'static str,
+    pub system_sounds: &'static str,
+    pub no_sound: &'static str,
+    pub no_sound_hint: &'static str,
     pub config_not_changed: &'static str,
     pub config_not_changed_hint: &'static str,
 }
@@ -133,6 +136,9 @@ static ENGLISH: Strings = Strings {
     eject: "Eject",
     not_ejected: "The drive is in use",
     not_ejected_hint: "Close the files and programs that use it, then try again.",
+    system_sounds: "Windows sounds",
+    no_sound: "No program has sound now",
+    no_sound_hint: "Programs come here when they play something",
     config_not_changed: "The settings file cannot be changed",
     config_not_changed_hint: "Correct the file first",
 };
@@ -200,6 +206,9 @@ static TURKISH: Strings = Strings {
     eject: "Çıkar:",
     not_ejected: "Sürücü kullanımda",
     not_ejected_hint: "Onu kullanan dosya ve programları kapat, sonra yine dene.",
+    system_sounds: "Windows sesleri",
+    no_sound: "Şu anda ses kullanan program yok",
+    no_sound_hint: "Programlar ses çalınca burada görünür",
     config_not_changed: "Ayar dosyası değiştirilemedi",
     config_not_changed_hint: "Önce dosyadaki hatayı düzelt",
 };
